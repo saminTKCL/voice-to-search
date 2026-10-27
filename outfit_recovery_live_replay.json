@@ -1,0 +1,2329 @@
+{
+  "captured_at": "2026-10-27T08:37:35.602531+00:00",
+  "encoder": "siglip2",
+  "catalog_size": 4855,
+  "primary_failure_labels": [
+    "clarification",
+    "no_strong_after_single_pool_judge"
+  ],
+  "diagnosis_note": "Labels are heuristic. After outfit mode ships, failure_stage from the pipeline is authoritative.",
+  "primary_session": {
+    "session_id": "f117ccb4-5685-468f-8f9c-4548bcc1a923",
+    "label": "date_shirt_pant_recovery",
+    "turns": [
+      {
+        "turn": 1,
+        "user_message": "kalk ekta date ase amar, ki porbo?",
+        "assistant_message": "You have a date tomorrow! Would you like a dress, a shirt, a top, a skirt, or pants for your outfit?",
+        "action": "ask",
+        "visual_search_description": null,
+        "shopping_state": {
+          "session_id": "f117ccb4-5685-468f-8f9c-4548bcc1a923",
+          "slots": {
+            "occasion": {
+              "value": "date",
+              "source": "inferred",
+              "status": "known",
+              "candidates": []
+            },
+            "audience": {
+              "value": null,
+              "source": null,
+              "status": "unknown",
+              "candidates": []
+            },
+            "garment": {
+              "value": "Dress",
+              "source": "assumption",
+              "status": "ambiguous",
+              "candidates": [
+                "Dress"
+              ]
+            },
+            "color": {
+              "value": null,
+              "source": null,
+              "status": "unknown",
+              "candidates": []
+            },
+            "style": {
+              "value": null,
+              "source": null,
+              "status": "unknown",
+              "candidates": []
+            },
+            "budget_max": {
+              "value": null,
+              "source": null,
+              "status": "unknown",
+              "candidates": []
+            },
+            "brand": {
+              "value": null,
+              "source": null,
+              "status": "unknown",
+              "candidates": []
+            },
+            "visual_notes": {
+              "value": null,
+              "source": null,
+              "status": "unknown",
+              "candidates": []
+            },
+            "language": {
+              "value": "en",
+              "source": "inferred",
+              "status": "known",
+              "candidates": []
+            },
+            "eligible_categories": {
+              "value": [
+                "Dress"
+              ],
+              "source": "inferred",
+              "status": "known",
+              "candidates": []
+            }
+          },
+          "occasion": "date",
+          "audience": null,
+          "garment": "Dress",
+          "color": null,
+          "style": null,
+          "budget_max": null,
+          "brand": null,
+          "visual_notes": null,
+          "language": "en",
+          "excluded_ids": [],
+          "shown_ids": [],
+          "pending_question": {
+            "id": "q1",
+            "type": "choice",
+            "slot": "garment",
+            "prompt": "What type of garment would you prefer for your date?",
+            "options": [
+              "Dress",
+              "Shirt",
+              "Top",
+              "Skirt",
+              "Pants"
+            ]
+          },
+          "working_assumption": null,
+          "recommendation_mode": "single_item",
+          "outfit_items": [],
+          "pending_offer": null,
+          "state_version": 1,
+          "last_failure_stage": null
+        },
+        "constraints": {
+          "audience": null,
+          "budget_max": null,
+          "allowed_categories": [
+            "Dress"
+          ],
+          "garment_filter_active": true
+        },
+        "products": [],
+        "outfits": [],
+        "failure_stage": null,
+        "pending_offer": null,
+        "vision_judge": null,
+        "vision_judge_calls_this_turn": 0,
+        "failure_label": "clarification"
+      },
+      {
+        "turn": 2,
+        "user_message": "some menswear suggestions",
+        "assistant_message": "I couldn't find suitable pieces in the catalog for that request. (Searched assuming men want a shirt for a date.) Want to relax a constraint and try again?",
+        "action": "search",
+        "visual_search_description": "men's shirt suitable for a date",
+        "shopping_state": {
+          "session_id": "f117ccb4-5685-468f-8f9c-4548bcc1a923",
+          "slots": {
+            "occasion": {
+              "value": "date",
+              "source": "inferred",
+              "status": "known",
+              "candidates": []
+            },
+            "audience": {
+              "value": "menswear",
+              "source": "inferred",
+              "status": "known",
+              "candidates": []
+            },
+            "garment": {
+              "value": "Dress",
+              "source": "assumption",
+              "status": "ambiguous",
+              "candidates": [
+                "Dress"
+              ]
+            },
+            "color": {
+              "value": null,
+              "source": null,
+              "status": "unknown",
+              "candidates": []
+            },
+            "style": {
+              "value": null,
+              "source": null,
+              "status": "unknown",
+              "candidates": []
+            },
+            "budget_max": {
+              "value": null,
+              "source": null,
+              "status": "unknown",
+              "candidates": []
+            },
+            "brand": {
+              "value": null,
+              "source": null,
+              "status": "unknown",
+              "candidates": []
+            },
+            "visual_notes": {
+              "value": null,
+              "source": null,
+              "status": "unknown",
+              "candidates": []
+            },
+            "language": {
+              "value": "en",
+              "source": "inferred",
+              "status": "known",
+              "candidates": []
+            },
+            "eligible_categories": {
+              "value": [
+                "Dress"
+              ],
+              "source": "inferred",
+              "status": "known",
+              "candidates": []
+            }
+          },
+          "occasion": "date",
+          "audience": "menswear",
+          "garment": "Dress",
+          "color": null,
+          "style": null,
+          "budget_max": null,
+          "brand": null,
+          "visual_notes": null,
+          "language": "en",
+          "excluded_ids": [],
+          "shown_ids": [],
+          "pending_question": {
+            "id": "q1",
+            "type": "choice",
+            "slot": "garment",
+            "prompt": "What type of garment would you prefer for your date?",
+            "options": [
+              "Dress",
+              "Shirt",
+              "Top",
+              "Skirt",
+              "Pants"
+            ]
+          },
+          "working_assumption": "men want a shirt for a date",
+          "recommendation_mode": "single_item",
+          "outfit_items": [],
+          "pending_offer": null,
+          "state_version": 2,
+          "last_failure_stage": "all_rejected_by_product_judge"
+        },
+        "constraints": {
+          "audience": "menswear",
+          "budget_max": null,
+          "allowed_categories": [
+            "Dress"
+          ],
+          "garment_filter_active": true
+        },
+        "products": [],
+        "outfits": [],
+        "failure_stage": "all_rejected_by_product_judge",
+        "pending_offer": null,
+        "vision_judge": {
+          "shopper_message": "some menswear suggestions",
+          "visual_search_description": "men's shirt suitable for a date",
+          "fit_counts": {
+            "reject": 12
+          },
+          "judgments": [
+            {
+              "productId": "2fb7ac7516c940c10ade831aea8b8d79caa10943",
+              "title": "Lurex Jacquard Long Dress",
+              "category": "Dress",
+              "fit": "reject",
+              "reason": "Women's dress, not menswear shirt",
+              "retrieval_score": 0.049415551126003265
+            },
+            {
+              "productId": "ae7b57c8a4995b8bbe3a0ccb5fa20bf7ce3c533b",
+              "title": "Regular Fit Zigzag Printed Long Dress – Mystika",
+              "category": "Dress",
+              "fit": "reject",
+              "reason": "Women's dress, not menswear shirt",
+              "retrieval_score": 0.045265041291713715
+            },
+            {
+              "productId": "38e8c45640d18195a8223dcdd8b7c82ff9b23762",
+              "title": "Regular Fit A-Line Flare Long Dress",
+              "category": "Dress",
+              "fit": "reject",
+              "reason": "Women's dress, not menswear shirt",
+              "retrieval_score": 0.04518016800284386
+            },
+            {
+              "productId": "15efca6c92a311b648247b0fcfa577aa1ab8f388",
+              "title": "Women's A-Line Flare Long Dress",
+              "category": "Dress",
+              "fit": "reject",
+              "reason": "Women's dress, not menswear shirt",
+              "retrieval_score": 0.04376843944191933
+            },
+            {
+              "productId": "3f897803ed7c3c66003037de99236f4a194c17d7",
+              "title": "Regular Fit Long Dress – Mystika",
+              "category": "Dress",
+              "fit": "reject",
+              "reason": "Women's dress, not menswear shirt",
+              "retrieval_score": 0.04307420551776886
+            },
+            {
+              "productId": "b5b9ffe78f7d43474ae4d8d918701b87dd2fa60b",
+              "title": "Mystika Printed Long Dress",
+              "category": "Dress",
+              "fit": "reject",
+              "reason": "Women's dress, not menswear shirt",
+              "retrieval_score": 0.04088637977838516
+            },
+            {
+              "productId": "448ef49e39ffc8de40e2c9036637ac8456825b02",
+              "title": "Women’s Embroidered Long Dress",
+              "category": "Dress",
+              "fit": "reject",
+              "reason": "Women's dress, not menswear shirt",
+              "retrieval_score": 0.03824188560247421
+            },
+            {
+              "productId": "30a1ad90e8b93fcba32dc98d1b8d0842c49e7fdf",
+              "title": "Regular Fit Tiered Long Dress - Mystika",
+              "category": "Dress",
+              "fit": "reject",
+              "reason": "Women's dress, not menswear shirt",
+              "retrieval_score": 0.034415461122989655
+            },
+            {
+              "productId": "02743cd305a01ead38efac7e7572ec50bb31a5ef",
+              "title": "Crepe Georgette Embroidered Long Dress",
+              "category": "Dress",
+              "fit": "reject",
+              "reason": "Women's dress, not menswear shirt",
+              "retrieval_score": 0.03273426741361618
+            },
+            {
+              "productId": "23cd31b3c84545f80736f13dcb9ba91a99313a69",
+              "title": "Floral-Embroidered Long Dress",
+              "category": "Dress",
+              "fit": "reject",
+              "reason": "Women's dress, not menswear shirt",
+              "retrieval_score": 0.03191917762160301
+            },
+            {
+              "productId": "64b6e9f511f420e8e1f8a3c177dd204815afe360",
+              "title": "Tiered Jacquard Long Dress",
+              "category": "Dress",
+              "fit": "reject",
+              "reason": "Women's dress, not menswear shirt",
+              "retrieval_score": 0.03191215544939041
+            },
+            {
+              "productId": "1e8635efffd3fe85f094b9d974c54b8eb4effce6",
+              "title": "Midnight Blue Printed And Embroidered Mixed Cotton Frock",
+              "category": "Dress",
+              "fit": "reject",
+              "reason": "Women's dress, not menswear shirt",
+              "retrieval_score": 0.03141140192747116
+            }
+          ]
+        },
+        "vision_judge_calls_this_turn": 1,
+        "failure_label": "no_strong_after_single_pool_judge"
+      },
+      {
+        "turn": 3,
+        "user_message": "give me a shirt and a pant",
+        "assistant_message": "Here are options from the catalog that match what you described.",
+        "action": "search",
+        "visual_search_description": "menswear Shirt for date",
+        "shopping_state": {
+          "session_id": "f117ccb4-5685-468f-8f9c-4548bcc1a923",
+          "slots": {
+            "occasion": {
+              "value": "date",
+              "source": "inferred",
+              "status": "known",
+              "candidates": []
+            },
+            "audience": {
+              "value": "menswear",
+              "source": "inferred",
+              "status": "known",
+              "candidates": []
+            },
+            "garment": {
+              "value": "Shirt",
+              "source": "explicit",
+              "status": "known",
+              "candidates": []
+            },
+            "color": {
+              "value": null,
+              "source": null,
+              "status": "unknown",
+              "candidates": []
+            },
+            "style": {
+              "value": null,
+              "source": null,
+              "status": "unknown",
+              "candidates": []
+            },
+            "budget_max": {
+              "value": null,
+              "source": null,
+              "status": "unknown",
+              "candidates": []
+            },
+            "brand": {
+              "value": null,
+              "source": null,
+              "status": "unknown",
+              "candidates": []
+            },
+            "visual_notes": {
+              "value": null,
+              "source": null,
+              "status": "unknown",
+              "candidates": []
+            },
+            "language": {
+              "value": "en",
+              "source": "inferred",
+              "status": "known",
+              "candidates": []
+            },
+            "eligible_categories": {
+              "value": [
+                "Dress"
+              ],
+              "source": "inferred",
+              "status": "known",
+              "candidates": []
+            }
+          },
+          "occasion": "date",
+          "audience": "menswear",
+          "garment": "Shirt",
+          "color": null,
+          "style": null,
+          "budget_max": null,
+          "brand": null,
+          "visual_notes": null,
+          "language": "en",
+          "excluded_ids": [],
+          "shown_ids": [
+            "c928fcf3f0fe688d854181c3530d8cb276199836",
+            "007c3ec437706cd194acd2f0c94e7918d57bc188"
+          ],
+          "pending_question": null,
+          "working_assumption": null,
+          "recommendation_mode": "outfit",
+          "outfit_items": [
+            {
+              "item_id": "item_1",
+              "role": "top",
+              "garment": "Shirt",
+              "style": null,
+              "color": null,
+              "eligible_categories": [
+                "Shirt"
+              ],
+              "status": "known",
+              "candidates": [],
+              "source": "explicit"
+            },
+            {
+              "item_id": "item_2",
+              "role": "bottom",
+              "garment": "Pants",
+              "style": null,
+              "color": null,
+              "eligible_categories": [
+                "Pants",
+                "Trousers",
+                "Cargo Pants",
+                "Chinos",
+                "Jeans",
+                "Palazzo Pants",
+                "Wide Leg Pants"
+              ],
+              "status": "known",
+              "candidates": [],
+              "source": "explicit"
+            }
+          ],
+          "pending_offer": null,
+          "state_version": 3,
+          "last_failure_stage": null
+        },
+        "constraints": {
+          "audience": "menswear",
+          "budget_max": null,
+          "allowed_categories": [
+            "Dress",
+            "Shirt"
+          ],
+          "garment_filter_active": true
+        },
+        "products": [
+          {
+            "productId": "c928fcf3f0fe688d854181c3530d8cb276199836",
+            "title": "Relaxed Fit Casual Shirt",
+            "brandName": "YELLOW",
+            "category": "Shirt",
+            "price": "1895.0",
+            "currency": "BDT",
+            "imageUrl": "/v1/images/c928fcf3f0fe688d854181c3530d8cb276199836",
+            "url": "https://www.yellowclothing.net/products/m-c-shirt-235",
+            "localImagePath": "/home/kow/office-work/projects/computer-vison/fitting room fashion v2/data/image-cache/c928fcf3f0fe688d854181c3530d8cb276199836.jpg",
+            "role": "top",
+            "item_id": "item_1",
+            "outfitId": "outfit_1"
+          },
+          {
+            "productId": "007c3ec437706cd194acd2f0c94e7918d57bc188",
+            "title": "Trouser - Escape - Men's Comfy Trouser | Fabrilife",
+            "brandName": "Fabrilife",
+            "category": "Trousers",
+            "price": "990",
+            "currency": "BDT",
+            "imageUrl": "/v1/images/007c3ec437706cd194acd2f0c94e7918d57bc188",
+            "url": "https://fabrilife.com/product/72075-mens-premium-trouser-escape",
+            "localImagePath": "/home/kow/office-work/projects/computer-vison/fitting room fashion v2/data/image-cache/007c3ec437706cd194acd2f0c94e7918d57bc188.jpg",
+            "role": "bottom",
+            "item_id": "item_2",
+            "outfitId": "outfit_1"
+          }
+        ],
+        "outfits": [
+          {
+            "outfitId": "outfit_1",
+            "completeness": "complete",
+            "items": [
+              {
+                "item_id": "item_1",
+                "role": "top",
+                "productId": "c928fcf3f0fe688d854181c3530d8cb276199836"
+              },
+              {
+                "item_id": "item_2",
+                "role": "bottom",
+                "productId": "007c3ec437706cd194acd2f0c94e7918d57bc188"
+              }
+            ],
+            "total_price": 2885.0,
+            "compatibility": "Colors neutral, casual style, good formality match",
+            "situational": "Suitable casual date outfit, relaxed vibe"
+          }
+        ],
+        "failure_stage": null,
+        "pending_offer": null,
+        "vision_judge": null,
+        "vision_judge_calls_this_turn": 0,
+        "failure_label": null
+      },
+      {
+        "turn": 4,
+        "user_message": "casual",
+        "assistant_message": "Here are options from the catalog that match what you described.",
+        "action": "search",
+        "visual_search_description": "menswear Shirt casual for date",
+        "shopping_state": {
+          "session_id": "f117ccb4-5685-468f-8f9c-4548bcc1a923",
+          "slots": {
+            "occasion": {
+              "value": "date",
+              "source": "inferred",
+              "status": "known",
+              "candidates": []
+            },
+            "audience": {
+              "value": "menswear",
+              "source": "inferred",
+              "status": "known",
+              "candidates": []
+            },
+            "garment": {
+              "value": "Shirt",
+              "source": "explicit",
+              "status": "known",
+              "candidates": []
+            },
+            "color": {
+              "value": null,
+              "source": null,
+              "status": "unknown",
+              "candidates": []
+            },
+            "style": {
+              "value": "casual",
+              "source": "explicit",
+              "status": "known",
+              "candidates": []
+            },
+            "budget_max": {
+              "value": null,
+              "source": null,
+              "status": "unknown",
+              "candidates": []
+            },
+            "brand": {
+              "value": null,
+              "source": null,
+              "status": "unknown",
+              "candidates": []
+            },
+            "visual_notes": {
+              "value": null,
+              "source": null,
+              "status": "unknown",
+              "candidates": []
+            },
+            "language": {
+              "value": "en",
+              "source": "inferred",
+              "status": "known",
+              "candidates": []
+            },
+            "eligible_categories": {
+              "value": [
+                "Dress"
+              ],
+              "source": "inferred",
+              "status": "known",
+              "candidates": []
+            }
+          },
+          "occasion": "date",
+          "audience": "menswear",
+          "garment": "Shirt",
+          "color": null,
+          "style": "casual",
+          "budget_max": null,
+          "brand": null,
+          "visual_notes": null,
+          "language": "en",
+          "excluded_ids": [],
+          "shown_ids": [
+            "c928fcf3f0fe688d854181c3530d8cb276199836",
+            "007c3ec437706cd194acd2f0c94e7918d57bc188"
+          ],
+          "pending_question": null,
+          "working_assumption": null,
+          "recommendation_mode": "outfit",
+          "outfit_items": [
+            {
+              "item_id": "item_1",
+              "role": "top",
+              "garment": "Shirt",
+              "style": null,
+              "color": null,
+              "eligible_categories": [
+                "Shirt"
+              ],
+              "status": "known",
+              "candidates": [],
+              "source": "explicit"
+            },
+            {
+              "item_id": "item_2",
+              "role": "bottom",
+              "garment": "Pants",
+              "style": null,
+              "color": null,
+              "eligible_categories": [
+                "Pants",
+                "Trousers",
+                "Cargo Pants",
+                "Chinos",
+                "Jeans",
+                "Palazzo Pants",
+                "Wide Leg Pants"
+              ],
+              "status": "known",
+              "candidates": [],
+              "source": "explicit"
+            }
+          ],
+          "pending_offer": null,
+          "state_version": 4,
+          "last_failure_stage": null
+        },
+        "constraints": {
+          "audience": "menswear",
+          "budget_max": null,
+          "allowed_categories": [
+            "Dress",
+            "Shirt"
+          ],
+          "garment_filter_active": true
+        },
+        "products": [
+          {
+            "productId": "c928fcf3f0fe688d854181c3530d8cb276199836",
+            "title": "Relaxed Fit Casual Shirt",
+            "brandName": "YELLOW",
+            "category": "Shirt",
+            "price": "1895.0",
+            "currency": "BDT",
+            "imageUrl": "/v1/images/c928fcf3f0fe688d854181c3530d8cb276199836",
+            "url": "https://www.yellowclothing.net/products/m-c-shirt-235",
+            "localImagePath": "/home/kow/office-work/projects/computer-vison/fitting room fashion v2/data/image-cache/c928fcf3f0fe688d854181c3530d8cb276199836.jpg",
+            "role": "top",
+            "item_id": "item_1",
+            "outfitId": "outfit_1"
+          },
+          {
+            "productId": "007c3ec437706cd194acd2f0c94e7918d57bc188",
+            "title": "Trouser - Escape - Men's Comfy Trouser | Fabrilife",
+            "brandName": "Fabrilife",
+            "category": "Trousers",
+            "price": "990",
+            "currency": "BDT",
+            "imageUrl": "/v1/images/007c3ec437706cd194acd2f0c94e7918d57bc188",
+            "url": "https://fabrilife.com/product/72075-mens-premium-trouser-escape",
+            "localImagePath": "/home/kow/office-work/projects/computer-vison/fitting room fashion v2/data/image-cache/007c3ec437706cd194acd2f0c94e7918d57bc188.jpg",
+            "role": "bottom",
+            "item_id": "item_2",
+            "outfitId": "outfit_1"
+          }
+        ],
+        "outfits": [
+          {
+            "outfitId": "outfit_1",
+            "completeness": "complete",
+            "items": [
+              {
+                "item_id": "item_1",
+                "role": "top",
+                "productId": "c928fcf3f0fe688d854181c3530d8cb276199836"
+              },
+              {
+                "item_id": "item_2",
+                "role": "bottom",
+                "productId": "007c3ec437706cd194acd2f0c94e7918d57bc188"
+              }
+            ],
+            "total_price": 2885.0,
+            "compatibility": "Colors neutral, casual style, good formality match",
+            "situational": "Suitable for casual date, relaxed vibe"
+          }
+        ],
+        "failure_stage": null,
+        "pending_offer": null,
+        "vision_judge": null,
+        "vision_judge_calls_this_turn": 0,
+        "failure_label": null
+      },
+      {
+        "turn": 5,
+        "user_message": "sure",
+        "assistant_message": "Here are options from the catalog that match what you described.",
+        "action": "search",
+        "visual_search_description": "casual men's shirt and casual men's pants suitable for a date",
+        "shopping_state": {
+          "session_id": "f117ccb4-5685-468f-8f9c-4548bcc1a923",
+          "slots": {
+            "occasion": {
+              "value": "date",
+              "source": "inferred",
+              "status": "known",
+              "candidates": []
+            },
+            "audience": {
+              "value": "menswear",
+              "source": "inferred",
+              "status": "known",
+              "candidates": []
+            },
+            "garment": {
+              "value": "Shirt",
+              "source": "explicit",
+              "status": "known",
+              "candidates": []
+            },
+            "color": {
+              "value": null,
+              "source": null,
+              "status": "unknown",
+              "candidates": []
+            },
+            "style": {
+              "value": "casual",
+              "source": "explicit",
+              "status": "known",
+              "candidates": []
+            },
+            "budget_max": {
+              "value": null,
+              "source": null,
+              "status": "unknown",
+              "candidates": []
+            },
+            "brand": {
+              "value": null,
+              "source": null,
+              "status": "unknown",
+              "candidates": []
+            },
+            "visual_notes": {
+              "value": null,
+              "source": null,
+              "status": "unknown",
+              "candidates": []
+            },
+            "language": {
+              "value": "en",
+              "source": "inferred",
+              "status": "known",
+              "candidates": []
+            },
+            "eligible_categories": {
+              "value": [
+                "Dress"
+              ],
+              "source": "inferred",
+              "status": "known",
+              "candidates": []
+            }
+          },
+          "occasion": "date",
+          "audience": "menswear",
+          "garment": "Shirt",
+          "color": null,
+          "style": "casual",
+          "budget_max": null,
+          "brand": null,
+          "visual_notes": null,
+          "language": "en",
+          "excluded_ids": [],
+          "shown_ids": [
+            "c928fcf3f0fe688d854181c3530d8cb276199836",
+            "007c3ec437706cd194acd2f0c94e7918d57bc188"
+          ],
+          "pending_question": null,
+          "working_assumption": null,
+          "recommendation_mode": "outfit",
+          "outfit_items": [
+            {
+              "item_id": "item_1",
+              "role": "top",
+              "garment": "Shirt",
+              "style": null,
+              "color": null,
+              "eligible_categories": [
+                "Shirt"
+              ],
+              "status": "known",
+              "candidates": [],
+              "source": "explicit"
+            },
+            {
+              "item_id": "item_2",
+              "role": "bottom",
+              "garment": "Pants",
+              "style": null,
+              "color": null,
+              "eligible_categories": [
+                "Pants",
+                "Trousers",
+                "Cargo Pants",
+                "Chinos",
+                "Jeans",
+                "Palazzo Pants",
+                "Wide Leg Pants"
+              ],
+              "status": "known",
+              "candidates": [],
+              "source": "explicit"
+            }
+          ],
+          "pending_offer": null,
+          "state_version": 5,
+          "last_failure_stage": null
+        },
+        "constraints": {
+          "audience": "menswear",
+          "budget_max": null,
+          "allowed_categories": [
+            "Dress",
+            "Shirt"
+          ],
+          "garment_filter_active": true
+        },
+        "products": [
+          {
+            "productId": "c928fcf3f0fe688d854181c3530d8cb276199836",
+            "title": "Relaxed Fit Casual Shirt",
+            "brandName": "YELLOW",
+            "category": "Shirt",
+            "price": "1895.0",
+            "currency": "BDT",
+            "imageUrl": "/v1/images/c928fcf3f0fe688d854181c3530d8cb276199836",
+            "url": "https://www.yellowclothing.net/products/m-c-shirt-235",
+            "localImagePath": "/home/kow/office-work/projects/computer-vison/fitting room fashion v2/data/image-cache/c928fcf3f0fe688d854181c3530d8cb276199836.jpg",
+            "role": "top",
+            "item_id": "item_1",
+            "outfitId": "outfit_1"
+          },
+          {
+            "productId": "007c3ec437706cd194acd2f0c94e7918d57bc188",
+            "title": "Trouser - Escape - Men's Comfy Trouser | Fabrilife",
+            "brandName": "Fabrilife",
+            "category": "Trousers",
+            "price": "990",
+            "currency": "BDT",
+            "imageUrl": "/v1/images/007c3ec437706cd194acd2f0c94e7918d57bc188",
+            "url": "https://fabrilife.com/product/72075-mens-premium-trouser-escape",
+            "localImagePath": "/home/kow/office-work/projects/computer-vison/fitting room fashion v2/data/image-cache/007c3ec437706cd194acd2f0c94e7918d57bc188.jpg",
+            "role": "bottom",
+            "item_id": "item_2",
+            "outfitId": "outfit_1"
+          }
+        ],
+        "outfits": [
+          {
+            "outfitId": "outfit_1",
+            "completeness": "complete",
+            "items": [
+              {
+                "item_id": "item_1",
+                "role": "top",
+                "productId": "c928fcf3f0fe688d854181c3530d8cb276199836"
+              },
+              {
+                "item_id": "item_2",
+                "role": "bottom",
+                "productId": "007c3ec437706cd194acd2f0c94e7918d57bc188"
+              }
+            ],
+            "total_price": 2885.0,
+            "compatibility": "Colors neutral, casual style, good formality match",
+            "situational": "Suitable casual date outfit, relaxed and neat"
+          }
+        ],
+        "failure_stage": null,
+        "pending_offer": null,
+        "vision_judge": null,
+        "vision_judge_calls_this_turn": 0,
+        "failure_label": null
+      },
+      {
+        "turn": 6,
+        "user_message": "yes",
+        "assistant_message": "Great! I'll find casual menswear shirts and pants suitable for your date.",
+        "action": "search",
+        "visual_search_description": "casual menswear shirt and pants suitable for a date",
+        "shopping_state": {
+          "session_id": "f117ccb4-5685-468f-8f9c-4548bcc1a923",
+          "slots": {
+            "occasion": {
+              "value": "date",
+              "source": "inferred",
+              "status": "known",
+              "candidates": []
+            },
+            "audience": {
+              "value": "menswear",
+              "source": "inferred",
+              "status": "known",
+              "candidates": []
+            },
+            "garment": {
+              "value": "Shirt",
+              "source": "explicit",
+              "status": "known",
+              "candidates": []
+            },
+            "color": {
+              "value": null,
+              "source": null,
+              "status": "unknown",
+              "candidates": []
+            },
+            "style": {
+              "value": "casual",
+              "source": "explicit",
+              "status": "known",
+              "candidates": []
+            },
+            "budget_max": {
+              "value": null,
+              "source": null,
+              "status": "unknown",
+              "candidates": []
+            },
+            "brand": {
+              "value": null,
+              "source": null,
+              "status": "unknown",
+              "candidates": []
+            },
+            "visual_notes": {
+              "value": null,
+              "source": null,
+              "status": "unknown",
+              "candidates": []
+            },
+            "language": {
+              "value": "en",
+              "source": "inferred",
+              "status": "known",
+              "candidates": []
+            },
+            "eligible_categories": {
+              "value": [
+                "Dress"
+              ],
+              "source": "inferred",
+              "status": "known",
+              "candidates": []
+            }
+          },
+          "occasion": "date",
+          "audience": "menswear",
+          "garment": "Shirt",
+          "color": null,
+          "style": "casual",
+          "budget_max": null,
+          "brand": null,
+          "visual_notes": null,
+          "language": "en",
+          "excluded_ids": [],
+          "shown_ids": [
+            "c928fcf3f0fe688d854181c3530d8cb276199836",
+            "007c3ec437706cd194acd2f0c94e7918d57bc188"
+          ],
+          "pending_question": null,
+          "working_assumption": null,
+          "recommendation_mode": "outfit",
+          "outfit_items": [
+            {
+              "item_id": "item_1",
+              "role": "top",
+              "garment": "Shirt",
+              "style": null,
+              "color": null,
+              "eligible_categories": [
+                "Shirt"
+              ],
+              "status": "known",
+              "candidates": [],
+              "source": "explicit"
+            },
+            {
+              "item_id": "item_2",
+              "role": "bottom",
+              "garment": "Pants",
+              "style": null,
+              "color": null,
+              "eligible_categories": [
+                "Pants",
+                "Trousers",
+                "Cargo Pants",
+                "Chinos",
+                "Jeans",
+                "Palazzo Pants",
+                "Wide Leg Pants"
+              ],
+              "status": "known",
+              "candidates": [],
+              "source": "explicit"
+            }
+          ],
+          "pending_offer": null,
+          "state_version": 6,
+          "last_failure_stage": null
+        },
+        "constraints": {
+          "audience": "menswear",
+          "budget_max": null,
+          "allowed_categories": [
+            "Dress",
+            "Shirt"
+          ],
+          "garment_filter_active": true
+        },
+        "products": [
+          {
+            "productId": "c928fcf3f0fe688d854181c3530d8cb276199836",
+            "title": "Relaxed Fit Casual Shirt",
+            "brandName": "YELLOW",
+            "category": "Shirt",
+            "price": "1895.0",
+            "currency": "BDT",
+            "imageUrl": "/v1/images/c928fcf3f0fe688d854181c3530d8cb276199836",
+            "url": "https://www.yellowclothing.net/products/m-c-shirt-235",
+            "localImagePath": "/home/kow/office-work/projects/computer-vison/fitting room fashion v2/data/image-cache/c928fcf3f0fe688d854181c3530d8cb276199836.jpg",
+            "role": "top",
+            "item_id": "item_1",
+            "outfitId": "outfit_1"
+          },
+          {
+            "productId": "007c3ec437706cd194acd2f0c94e7918d57bc188",
+            "title": "Trouser - Escape - Men's Comfy Trouser | Fabrilife",
+            "brandName": "Fabrilife",
+            "category": "Trousers",
+            "price": "990",
+            "currency": "BDT",
+            "imageUrl": "/v1/images/007c3ec437706cd194acd2f0c94e7918d57bc188",
+            "url": "https://fabrilife.com/product/72075-mens-premium-trouser-escape",
+            "localImagePath": "/home/kow/office-work/projects/computer-vison/fitting room fashion v2/data/image-cache/007c3ec437706cd194acd2f0c94e7918d57bc188.jpg",
+            "role": "bottom",
+            "item_id": "item_2",
+            "outfitId": "outfit_1"
+          }
+        ],
+        "outfits": [
+          {
+            "outfitId": "outfit_1",
+            "completeness": "complete",
+            "items": [
+              {
+                "item_id": "item_1",
+                "role": "top",
+                "productId": "c928fcf3f0fe688d854181c3530d8cb276199836"
+              },
+              {
+                "item_id": "item_2",
+                "role": "bottom",
+                "productId": "007c3ec437706cd194acd2f0c94e7918d57bc188"
+              }
+            ],
+            "total_price": 2885.0,
+            "compatibility": "Colors neutral, casual style, good formality match",
+            "situational": "Good for casual date, relaxed but neat"
+          }
+        ],
+        "failure_stage": null,
+        "pending_offer": null,
+        "vision_judge": null,
+        "vision_judge_calls_this_turn": 0,
+        "failure_label": null
+      }
+    ]
+  },
+  "generalization_sessions": [
+    {
+      "session_id": "5cf240c6-dedd-414c-9666-ba0b38703b90",
+      "label": "hoodie_jeans",
+      "turns": [
+        {
+          "turn": 1,
+          "user_message": "casual hoodie and jeans for men under 4000",
+          "assistant_message": "Looking for a casual men's hoodie and jeans outfit under 4000. I will find options for you.",
+          "action": "search",
+          "visual_search_description": "casual men's hoodie and jeans outfit",
+          "shopping_state": {
+            "session_id": "5cf240c6-dedd-414c-9666-ba0b38703b90",
+            "slots": {
+              "occasion": {
+                "value": null,
+                "source": null,
+                "status": "unknown",
+                "candidates": []
+              },
+              "audience": {
+                "value": "menswear",
+                "source": "explicit",
+                "status": "known",
+                "candidates": []
+              },
+              "garment": {
+                "value": "Hoodie",
+                "source": "explicit",
+                "status": "known",
+                "candidates": []
+              },
+              "color": {
+                "value": null,
+                "source": null,
+                "status": "unknown",
+                "candidates": []
+              },
+              "style": {
+                "value": "casual",
+                "source": "explicit",
+                "status": "known",
+                "candidates": []
+              },
+              "budget_max": {
+                "value": 4000.0,
+                "source": "explicit",
+                "status": "known",
+                "candidates": []
+              },
+              "brand": {
+                "value": null,
+                "source": null,
+                "status": "unknown",
+                "candidates": []
+              },
+              "visual_notes": {
+                "value": null,
+                "source": null,
+                "status": "unknown",
+                "candidates": []
+              },
+              "language": {
+                "value": "en",
+                "source": "inferred",
+                "status": "known",
+                "candidates": []
+              },
+              "eligible_categories": {
+                "value": null,
+                "source": null,
+                "status": "unknown",
+                "candidates": []
+              }
+            },
+            "occasion": null,
+            "audience": "menswear",
+            "garment": "Hoodie",
+            "color": null,
+            "style": "casual",
+            "budget_max": 4000.0,
+            "brand": null,
+            "visual_notes": null,
+            "language": "en",
+            "excluded_ids": [],
+            "shown_ids": [
+              "d01a45b1c545b8fb7ade4097b1a4b3840b322601",
+              "7ea9fef3d9138ce1136af2fa42683eb751873321"
+            ],
+            "pending_question": null,
+            "working_assumption": null,
+            "recommendation_mode": "outfit",
+            "outfit_items": [
+              {
+                "item_id": "item_1",
+                "role": "top",
+                "garment": "Hoodie",
+                "style": "casual",
+                "color": null,
+                "eligible_categories": [
+                  "Hoodie"
+                ],
+                "status": "known",
+                "candidates": [],
+                "source": "explicit"
+              },
+              {
+                "item_id": "item_2",
+                "role": "bottom",
+                "garment": "Jeans",
+                "style": "casual",
+                "color": null,
+                "eligible_categories": [
+                  "Jeans"
+                ],
+                "status": "known",
+                "candidates": [],
+                "source": "explicit"
+              }
+            ],
+            "pending_offer": null,
+            "state_version": 1,
+            "last_failure_stage": null
+          },
+          "constraints": {
+            "audience": "menswear",
+            "budget_max": 4000.0,
+            "allowed_categories": [
+              "Hoodie"
+            ],
+            "garment_filter_active": true
+          },
+          "products": [
+            {
+              "productId": "d01a45b1c545b8fb7ade4097b1a4b3840b322601",
+              "title": "RICHMAN Men’s Knit Abby Stone Zip Hoodie - RichMan BD",
+              "brandName": "Richmanbd",
+              "category": "Hoodie",
+              "price": "1627.00",
+              "currency": "BDT",
+              "imageUrl": "/v1/images/d01a45b1c545b8fb7ade4097b1a4b3840b322601",
+              "url": "https://richmanbd.com/product/richman-mens-knit-abby-stone-zip-hoodie/",
+              "localImagePath": "/home/kow/office-work/projects/computer-vison/fitting room fashion v2/data/image-cache/d01a45b1c545b8fb7ade4097b1a4b3840b322601.jpg",
+              "role": "top",
+              "item_id": "item_1",
+              "outfitId": "outfit_1"
+            },
+            {
+              "productId": "7ea9fef3d9138ce1136af2fa42683eb751873321",
+              "title": "Denim Cargo [6 Pocket] - Grindon - Men's Cargo Pants | Fabrilife",
+              "brandName": "Fabrilife",
+              "category": "Jeans",
+              "price": "2190",
+              "currency": "BDT",
+              "imageUrl": "/v1/images/7ea9fef3d9138ce1136af2fa42683eb751873321",
+              "url": "https://fabrilife.com/product/74187-mens-premium-denim-cargo-6-pocket-grindon",
+              "localImagePath": "/home/kow/office-work/projects/computer-vison/fitting room fashion v2/data/image-cache/7ea9fef3d9138ce1136af2fa42683eb751873321.jpg",
+              "role": "bottom",
+              "item_id": "item_2",
+              "outfitId": "outfit_1"
+            }
+          ],
+          "outfits": [
+            {
+              "outfitId": "outfit_1",
+              "completeness": "complete",
+              "items": [
+                {
+                  "item_id": "item_1",
+                  "role": "top",
+                  "productId": "d01a45b1c545b8fb7ade4097b1a4b3840b322601"
+                },
+                {
+                  "item_id": "item_2",
+                  "role": "bottom",
+                  "productId": "7ea9fef3d9138ce1136af2fa42683eb751873321"
+                }
+              ],
+              "total_price": 3817.0,
+              "compatibility": "Colors neutral, casual style, good formality match",
+              "situational": "Fits casual men’s wear, budget under 4000 met"
+            }
+          ],
+          "failure_stage": null,
+          "pending_offer": null,
+          "vision_judge": null,
+          "vision_judge_calls_this_turn": 0,
+          "failure_label": null
+        }
+      ],
+      "notes": "Unseen combo + total budget"
+    },
+    {
+      "session_id": "aac73bee-471b-4457-b06d-df841686e176",
+      "label": "item_specific_correction",
+      "turns": [
+        {
+          "turn": 1,
+          "user_message": "I need a shirt and pants for office",
+          "assistant_message": "Here are options from the catalog that match what you described.",
+          "action": "search",
+          "visual_search_description": "Shirt for office",
+          "shopping_state": {
+            "session_id": "aac73bee-471b-4457-b06d-df841686e176",
+            "slots": {
+              "occasion": {
+                "value": "office",
+                "source": "explicit",
+                "status": "known",
+                "candidates": []
+              },
+              "audience": {
+                "value": null,
+                "source": null,
+                "status": "unknown",
+                "candidates": []
+              },
+              "garment": {
+                "value": "Shirt",
+                "source": "explicit",
+                "status": "known",
+                "candidates": []
+              },
+              "color": {
+                "value": null,
+                "source": null,
+                "status": "unknown",
+                "candidates": []
+              },
+              "style": {
+                "value": null,
+                "source": null,
+                "status": "unknown",
+                "candidates": []
+              },
+              "budget_max": {
+                "value": null,
+                "source": null,
+                "status": "unknown",
+                "candidates": []
+              },
+              "brand": {
+                "value": null,
+                "source": null,
+                "status": "unknown",
+                "candidates": []
+              },
+              "visual_notes": {
+                "value": null,
+                "source": null,
+                "status": "unknown",
+                "candidates": []
+              },
+              "language": {
+                "value": "en",
+                "source": "inferred",
+                "status": "known",
+                "candidates": []
+              },
+              "eligible_categories": {
+                "value": null,
+                "source": null,
+                "status": "unknown",
+                "candidates": []
+              }
+            },
+            "occasion": "office",
+            "audience": null,
+            "garment": "Shirt",
+            "color": null,
+            "style": null,
+            "budget_max": null,
+            "brand": null,
+            "visual_notes": null,
+            "language": "en",
+            "excluded_ids": [],
+            "shown_ids": [
+              "d48e2dbfcd3f39ed2bc92584a335cecfcf6beb62",
+              "0bb358342daad0f29179b6c74f9d22bfa3a51fa0"
+            ],
+            "pending_question": null,
+            "working_assumption": null,
+            "recommendation_mode": "outfit",
+            "outfit_items": [
+              {
+                "item_id": "item_1",
+                "role": "top",
+                "garment": "Shirt",
+                "style": null,
+                "color": null,
+                "eligible_categories": [
+                  "Shirt"
+                ],
+                "status": "known",
+                "candidates": [],
+                "source": "explicit"
+              },
+              {
+                "item_id": "item_2",
+                "role": "bottom",
+                "garment": "Pants",
+                "style": null,
+                "color": null,
+                "eligible_categories": [
+                  "Pants"
+                ],
+                "status": "known",
+                "candidates": [],
+                "source": "explicit"
+              }
+            ],
+            "pending_offer": null,
+            "state_version": 1,
+            "last_failure_stage": null
+          },
+          "constraints": {
+            "audience": null,
+            "budget_max": null,
+            "allowed_categories": [
+              "Shirt"
+            ],
+            "garment_filter_active": true
+          },
+          "products": [
+            {
+              "productId": "d48e2dbfcd3f39ed2bc92584a335cecfcf6beb62",
+              "title": "Richman Men’s White Color Premium Slim Fit Formal Shirt - RichMan BD",
+              "brandName": "Richmanbd",
+              "category": "Shirt",
+              "price": "2900.00",
+              "currency": "BDT",
+              "imageUrl": "/v1/images/d48e2dbfcd3f39ed2bc92584a335cecfcf6beb62",
+              "url": "https://richmanbd.com/product/richman-mens-white-color-premium-formal-shirt/",
+              "localImagePath": "/home/kow/office-work/projects/computer-vison/fitting room fashion v2/data/image-cache/d48e2dbfcd3f39ed2bc92584a335cecfcf6beb62.jpg",
+              "role": "top",
+              "item_id": "item_1",
+              "outfitId": "outfit_1"
+            },
+            {
+              "productId": "0bb358342daad0f29179b6c74f9d22bfa3a51fa0",
+              "title": "Slim Fit Solid Chinos",
+              "brandName": "YELLOW",
+              "category": "Pants",
+              "price": "2195.0",
+              "currency": "BDT",
+              "imageUrl": "/v1/images/0bb358342daad0f29179b6c74f9d22bfa3a51fa0",
+              "url": "https://www.yellowclothing.net/products/m-casual-pant-59",
+              "localImagePath": "/home/kow/office-work/projects/computer-vison/fitting room fashion v2/data/image-cache/0bb358342daad0f29179b6c74f9d22bfa3a51fa0.jpg",
+              "role": "bottom",
+              "item_id": "item_2",
+              "outfitId": "outfit_1"
+            }
+          ],
+          "outfits": [
+            {
+              "outfitId": "outfit_1",
+              "completeness": "complete",
+              "items": [
+                {
+                  "item_id": "item_1",
+                  "role": "top",
+                  "productId": "d48e2dbfcd3f39ed2bc92584a335cecfcf6beb62"
+                },
+                {
+                  "item_id": "item_2",
+                  "role": "bottom",
+                  "productId": "0bb358342daad0f29179b6c74f9d22bfa3a51fa0"
+                }
+              ],
+              "total_price": 5095.0,
+              "compatibility": "colors and formality match well",
+              "situational": "good for office, formal shirt and chinos"
+            }
+          ],
+          "failure_stage": null,
+          "pending_offer": null,
+          "vision_judge": null,
+          "vision_judge_calls_this_turn": 0,
+          "failure_label": null
+        },
+        {
+          "turn": 2,
+          "user_message": "men",
+          "assistant_message": "Here are options from the catalog that match what you described.",
+          "action": "search",
+          "visual_search_description": "menswear Shirt for office",
+          "shopping_state": {
+            "session_id": "aac73bee-471b-4457-b06d-df841686e176",
+            "slots": {
+              "occasion": {
+                "value": "office",
+                "source": "explicit",
+                "status": "known",
+                "candidates": []
+              },
+              "audience": {
+                "value": "menswear",
+                "source": "explicit",
+                "status": "known",
+                "candidates": []
+              },
+              "garment": {
+                "value": "Shirt",
+                "source": "explicit",
+                "status": "known",
+                "candidates": []
+              },
+              "color": {
+                "value": null,
+                "source": null,
+                "status": "unknown",
+                "candidates": []
+              },
+              "style": {
+                "value": null,
+                "source": null,
+                "status": "unknown",
+                "candidates": []
+              },
+              "budget_max": {
+                "value": null,
+                "source": null,
+                "status": "unknown",
+                "candidates": []
+              },
+              "brand": {
+                "value": null,
+                "source": null,
+                "status": "unknown",
+                "candidates": []
+              },
+              "visual_notes": {
+                "value": null,
+                "source": null,
+                "status": "unknown",
+                "candidates": []
+              },
+              "language": {
+                "value": "en",
+                "source": "inferred",
+                "status": "known",
+                "candidates": []
+              },
+              "eligible_categories": {
+                "value": null,
+                "source": null,
+                "status": "unknown",
+                "candidates": []
+              }
+            },
+            "occasion": "office",
+            "audience": "menswear",
+            "garment": "Shirt",
+            "color": null,
+            "style": null,
+            "budget_max": null,
+            "brand": null,
+            "visual_notes": null,
+            "language": "en",
+            "excluded_ids": [],
+            "shown_ids": [
+              "9e39b8040887c59c47428ab120a845d126eb79c3",
+              "c323b6f5add367a5411c4c4007f293b47a41f512"
+            ],
+            "pending_question": null,
+            "working_assumption": null,
+            "recommendation_mode": "outfit",
+            "outfit_items": [
+              {
+                "item_id": "item_1",
+                "role": "top",
+                "garment": "Shirt",
+                "style": null,
+                "color": null,
+                "eligible_categories": [
+                  "Shirt"
+                ],
+                "status": "known",
+                "candidates": [],
+                "source": "explicit"
+              },
+              {
+                "item_id": "item_2",
+                "role": "bottom",
+                "garment": "Pants",
+                "style": null,
+                "color": null,
+                "eligible_categories": [
+                  "Pants"
+                ],
+                "status": "known",
+                "candidates": [],
+                "source": "explicit"
+              }
+            ],
+            "pending_offer": null,
+            "state_version": 2,
+            "last_failure_stage": null
+          },
+          "constraints": {
+            "audience": "menswear",
+            "budget_max": null,
+            "allowed_categories": [
+              "Shirt"
+            ],
+            "garment_filter_active": true
+          },
+          "products": [
+            {
+              "productId": "9e39b8040887c59c47428ab120a845d126eb79c3",
+              "title": "Formal Shirt - Dortmund - Men's Shirt | Fabrilife",
+              "brandName": "Fabrilife",
+              "category": "Shirt",
+              "price": "1980",
+              "currency": "BDT",
+              "imageUrl": "/v1/images/9e39b8040887c59c47428ab120a845d126eb79c3",
+              "url": "https://fabrilife.com/product/73013-premium-formal-shirt-dortmund",
+              "localImagePath": "/home/kow/office-work/projects/computer-vison/fitting room fashion v2/data/image-cache/9e39b8040887c59c47428ab120a845d126eb79c3.jpg",
+              "role": "top",
+              "item_id": "item_1",
+              "outfitId": "outfit_1"
+            },
+            {
+              "productId": "c323b6f5add367a5411c4c4007f293b47a41f512",
+              "title": "RICHMAN MEN'S LITE ASH COLOR FORMAL SMART SHAPE PANT - RichMan BD",
+              "brandName": "Richmanbd",
+              "category": "Pants",
+              "price": "2900.00",
+              "currency": "BDT",
+              "imageUrl": "/v1/images/c323b6f5add367a5411c4c4007f293b47a41f512",
+              "url": "https://richmanbd.com/product/richman-mens-lite-ash-color-formal-smart-shape-pant/",
+              "localImagePath": "/home/kow/office-work/projects/computer-vison/fitting room fashion v2/data/image-cache/c323b6f5add367a5411c4c4007f293b47a41f512.jpg",
+              "role": "bottom",
+              "item_id": "item_2",
+              "outfitId": "outfit_1"
+            }
+          ],
+          "outfits": [
+            {
+              "outfitId": "outfit_1",
+              "completeness": "complete",
+              "items": [
+                {
+                  "item_id": "item_1",
+                  "role": "top",
+                  "productId": "9e39b8040887c59c47428ab120a845d126eb79c3"
+                },
+                {
+                  "item_id": "item_2",
+                  "role": "bottom",
+                  "productId": "c323b6f5add367a5411c4c4007f293b47a41f512"
+                }
+              ],
+              "total_price": 4880.0,
+              "compatibility": "Colors and formality match well, classic office look",
+              "situational": "Suitable for office, meets menswear preference"
+            }
+          ],
+          "failure_stage": null,
+          "pending_offer": null,
+          "vision_judge": null,
+          "vision_judge_calls_this_turn": 0,
+          "failure_label": null
+        },
+        {
+          "turn": 3,
+          "user_message": "make the pants darker",
+          "assistant_message": "I will look for darker pants suitable for office wear to match your shirt.",
+          "action": "search",
+          "visual_search_description": "darker color pants for men's office wear",
+          "shopping_state": {
+            "session_id": "aac73bee-471b-4457-b06d-df841686e176",
+            "slots": {
+              "occasion": {
+                "value": "office",
+                "source": "explicit",
+                "status": "known",
+                "candidates": []
+              },
+              "audience": {
+                "value": "menswear",
+                "source": "explicit",
+                "status": "known",
+                "candidates": []
+              },
+              "garment": {
+                "value": "Shirt",
+                "source": "explicit",
+                "status": "known",
+                "candidates": []
+              },
+              "color": {
+                "value": "darker",
+                "source": "explicit",
+                "status": "known",
+                "candidates": []
+              },
+              "style": {
+                "value": null,
+                "source": null,
+                "status": "unknown",
+                "candidates": []
+              },
+              "budget_max": {
+                "value": null,
+                "source": null,
+                "status": "unknown",
+                "candidates": []
+              },
+              "brand": {
+                "value": null,
+                "source": null,
+                "status": "unknown",
+                "candidates": []
+              },
+              "visual_notes": {
+                "value": null,
+                "source": null,
+                "status": "unknown",
+                "candidates": []
+              },
+              "language": {
+                "value": "en",
+                "source": "inferred",
+                "status": "known",
+                "candidates": []
+              },
+              "eligible_categories": {
+                "value": null,
+                "source": null,
+                "status": "unknown",
+                "candidates": []
+              }
+            },
+            "occasion": "office",
+            "audience": "menswear",
+            "garment": "Shirt",
+            "color": "darker",
+            "style": null,
+            "budget_max": null,
+            "brand": null,
+            "visual_notes": null,
+            "language": "en",
+            "excluded_ids": [],
+            "shown_ids": [
+              "aebffcde2be24912856bf60ab43e46a2fd68c2d3",
+              "e3334908cca9d84b0ff2a2411a3ae02b81efca2b"
+            ],
+            "pending_question": null,
+            "working_assumption": null,
+            "recommendation_mode": "outfit",
+            "outfit_items": [
+              {
+                "item_id": "item_1",
+                "role": "top",
+                "garment": "Shirt",
+                "style": null,
+                "color": null,
+                "eligible_categories": [
+                  "Shirt"
+                ],
+                "status": "known",
+                "candidates": [],
+                "source": "explicit"
+              },
+              {
+                "item_id": "item_2",
+                "role": "bottom",
+                "garment": "Pants",
+                "style": null,
+                "color": null,
+                "eligible_categories": [
+                  "Pants"
+                ],
+                "status": "known",
+                "candidates": [],
+                "source": "explicit"
+              }
+            ],
+            "pending_offer": null,
+            "state_version": 3,
+            "last_failure_stage": null
+          },
+          "constraints": {
+            "audience": "menswear",
+            "budget_max": null,
+            "allowed_categories": [
+              "Shirt"
+            ],
+            "garment_filter_active": true
+          },
+          "products": [
+            {
+              "productId": "aebffcde2be24912856bf60ab43e46a2fd68c2d3",
+              "title": "Formal Shirt - Salvador - Men's Shirt | Fabrilife",
+              "brandName": "Fabrilife",
+              "category": "Shirt",
+              "price": "1980",
+              "currency": "BDT",
+              "imageUrl": "/v1/images/aebffcde2be24912856bf60ab43e46a2fd68c2d3",
+              "url": "https://fabrilife.com/product/73002-premium-formal-shirt-salvador",
+              "localImagePath": "/home/kow/office-work/projects/computer-vison/fitting room fashion v2/data/image-cache/aebffcde2be24912856bf60ab43e46a2fd68c2d3.jpg",
+              "role": "top",
+              "item_id": "item_1",
+              "outfitId": "outfit_1"
+            },
+            {
+              "productId": "e3334908cca9d84b0ff2a2411a3ae02b81efca2b",
+              "title": "Denim Jeans - Dark Ash - Men's Jeans | Fabrilife",
+              "brandName": "Fabrilife",
+              "category": "Pants",
+              "price": "1690",
+              "currency": "BDT",
+              "imageUrl": "/v1/images/e3334908cca9d84b0ff2a2411a3ae02b81efca2b",
+              "url": "https://fabrilife.com/product/72612-mens-denim-jeans-dark-ash",
+              "localImagePath": "/home/kow/office-work/projects/computer-vison/fitting room fashion v2/data/image-cache/e3334908cca9d84b0ff2a2411a3ae02b81efca2b.jpg",
+              "role": "bottom",
+              "item_id": "item_2",
+              "outfitId": "outfit_1"
+            }
+          ],
+          "outfits": [
+            {
+              "outfitId": "outfit_1",
+              "completeness": "complete",
+              "items": [
+                {
+                  "item_id": "item_1",
+                  "role": "top",
+                  "productId": "aebffcde2be24912856bf60ab43e46a2fd68c2d3"
+                },
+                {
+                  "item_id": "item_2",
+                  "role": "bottom",
+                  "productId": "e3334908cca9d84b0ff2a2411a3ae02b81efca2b"
+                }
+              ],
+              "total_price": 3670.0,
+              "compatibility": "Colors and formality match well",
+              "situational": "Suitable for office, formal wear"
+            }
+          ],
+          "failure_stage": null,
+          "pending_offer": null,
+          "vision_judge": null,
+          "vision_judge_calls_this_turn": 0,
+          "failure_label": null
+        }
+      ],
+      "notes": "Item-scoped correction by item_id"
+    },
+    {
+      "session_id": "e4743a82-ef91-40ea-b4a0-44700bef0af7",
+      "label": "polo_replace_shirt",
+      "turns": [
+        {
+          "turn": 1,
+          "user_message": "shirt and trousers for a dinner",
+          "assistant_message": "You want a shirt and trousers for a dinner. What style do you prefer? Formal, casual, or semi-formal?",
+          "action": "ask",
+          "visual_search_description": null,
+          "shopping_state": {
+            "session_id": "e4743a82-ef91-40ea-b4a0-44700bef0af7",
+            "slots": {
+              "occasion": {
+                "value": "dinner",
+                "source": "explicit",
+                "status": "known",
+                "candidates": []
+              },
+              "audience": {
+                "value": null,
+                "source": null,
+                "status": "unknown",
+                "candidates": []
+              },
+              "garment": {
+                "value": "Shirt",
+                "source": "explicit",
+                "status": "known",
+                "candidates": []
+              },
+              "color": {
+                "value": null,
+                "source": null,
+                "status": "unknown",
+                "candidates": []
+              },
+              "style": {
+                "value": null,
+                "source": null,
+                "status": "unknown",
+                "candidates": []
+              },
+              "budget_max": {
+                "value": null,
+                "source": null,
+                "status": "unknown",
+                "candidates": []
+              },
+              "brand": {
+                "value": null,
+                "source": null,
+                "status": "unknown",
+                "candidates": []
+              },
+              "visual_notes": {
+                "value": null,
+                "source": null,
+                "status": "unknown",
+                "candidates": []
+              },
+              "language": {
+                "value": "en",
+                "source": "inferred",
+                "status": "known",
+                "candidates": []
+              },
+              "eligible_categories": {
+                "value": null,
+                "source": null,
+                "status": "unknown",
+                "candidates": []
+              }
+            },
+            "occasion": "dinner",
+            "audience": null,
+            "garment": "Shirt",
+            "color": null,
+            "style": null,
+            "budget_max": null,
+            "brand": null,
+            "visual_notes": null,
+            "language": "en",
+            "excluded_ids": [],
+            "shown_ids": [],
+            "pending_question": {
+              "id": "q1",
+              "type": "choice",
+              "slot": "style",
+              "prompt": "What style do you prefer for the dinner outfit?",
+              "options": [
+                "formal",
+                "casual",
+                "semi-formal"
+              ]
+            },
+            "working_assumption": null,
+            "recommendation_mode": "outfit",
+            "outfit_items": [
+              {
+                "item_id": "item_1",
+                "role": "top",
+                "garment": "Shirt",
+                "style": null,
+                "color": null,
+                "eligible_categories": [
+                  "Shirt"
+                ],
+                "status": "known",
+                "candidates": [],
+                "source": "explicit"
+              },
+              {
+                "item_id": "item_2",
+                "role": "bottom",
+                "garment": "Trousers",
+                "style": null,
+                "color": null,
+                "eligible_categories": [
+                  "Trousers"
+                ],
+                "status": "known",
+                "candidates": [],
+                "source": "explicit"
+              }
+            ],
+            "pending_offer": null,
+            "state_version": 1,
+            "last_failure_stage": null
+          },
+          "constraints": {
+            "audience": null,
+            "budget_max": null,
+            "allowed_categories": [
+              "Shirt"
+            ],
+            "garment_filter_active": true
+          },
+          "products": [],
+          "outfits": [],
+          "failure_stage": null,
+          "pending_offer": null,
+          "vision_judge": null,
+          "vision_judge_calls_this_turn": 0,
+          "failure_label": "outfit_path_no_complete"
+        },
+        {
+          "turn": 2,
+          "user_message": "menswear",
+          "assistant_message": "Thanks for specifying menswear. Could you please tell me what style you prefer for the dinner outfit? Formal, casual, or semi-formal?",
+          "action": "ask",
+          "visual_search_description": null,
+          "shopping_state": {
+            "session_id": "e4743a82-ef91-40ea-b4a0-44700bef0af7",
+            "slots": {
+              "occasion": {
+                "value": "dinner",
+                "source": "explicit",
+                "status": "known",
+                "candidates": []
+              },
+              "audience": {
+                "value": "menswear",
+                "source": "inferred",
+                "status": "known",
+                "candidates": []
+              },
+              "garment": {
+                "value": "Shirt",
+                "source": "explicit",
+                "status": "known",
+                "candidates": []
+              },
+              "color": {
+                "value": null,
+                "source": null,
+                "status": "unknown",
+                "candidates": []
+              },
+              "style": {
+                "value": null,
+                "source": null,
+                "status": "unknown",
+                "candidates": []
+              },
+              "budget_max": {
+                "value": null,
+                "source": null,
+                "status": "unknown",
+                "candidates": []
+              },
+              "brand": {
+                "value": null,
+                "source": null,
+                "status": "unknown",
+                "candidates": []
+              },
+              "visual_notes": {
+                "value": null,
+                "source": null,
+                "status": "unknown",
+                "candidates": []
+              },
+              "language": {
+                "value": "en",
+                "source": "inferred",
+                "status": "known",
+                "candidates": []
+              },
+              "eligible_categories": {
+                "value": null,
+                "source": null,
+                "status": "unknown",
+                "candidates": []
+              }
+            },
+            "occasion": "dinner",
+            "audience": "menswear",
+            "garment": "Shirt",
+            "color": null,
+            "style": null,
+            "budget_max": null,
+            "brand": null,
+            "visual_notes": null,
+            "language": "en",
+            "excluded_ids": [],
+            "shown_ids": [],
+            "pending_question": {
+              "id": "q1",
+              "type": "choice",
+              "slot": "style",
+              "prompt": "What style do you prefer for the dinner outfit? Formal, casual, or semi-formal?",
+              "options": [
+                "formal",
+                "casual",
+                "semi-formal"
+              ]
+            },
+            "working_assumption": null,
+            "recommendation_mode": "outfit",
+            "outfit_items": [
+              {
+                "item_id": "item_1",
+                "role": "top",
+                "garment": "Shirt",
+                "style": null,
+                "color": null,
+                "eligible_categories": [
+                  "Shirt"
+                ],
+                "status": "known",
+                "candidates": [],
+                "source": "explicit"
+              },
+              {
+                "item_id": "item_2",
+                "role": "bottom",
+                "garment": "Trousers",
+                "style": null,
+                "color": null,
+                "eligible_categories": [
+                  "Trousers"
+                ],
+                "status": "known",
+                "candidates": [],
+                "source": "explicit"
+              }
+            ],
+            "pending_offer": null,
+            "state_version": 2,
+            "last_failure_stage": null
+          },
+          "constraints": {
+            "audience": "menswear",
+            "budget_max": null,
+            "allowed_categories": [
+              "Shirt"
+            ],
+            "garment_filter_active": true
+          },
+          "products": [],
+          "outfits": [],
+          "failure_stage": null,
+          "pending_offer": null,
+          "vision_judge": null,
+          "vision_judge_calls_this_turn": 0,
+          "failure_label": "outfit_path_no_complete"
+        },
+        {
+          "turn": 3,
+          "user_message": "actually replace the shirt with a polo",
+          "assistant_message": "I've replaced the shirt with a polo shirt for your dinner outfit. Could you please tell me what style you prefer for the outfit? Formal, casual, or semi-formal?",
+          "action": "ask",
+          "visual_search_description": "men's polo shirt for dinner occasion",
+          "shopping_state": {
+            "session_id": "e4743a82-ef91-40ea-b4a0-44700bef0af7",
+            "slots": {
+              "occasion": {
+                "value": "dinner",
+                "source": "explicit",
+                "status": "known",
+                "candidates": []
+              },
+              "audience": {
+                "value": "menswear",
+                "source": "inferred",
+                "status": "known",
+                "candidates": []
+              },
+              "garment": {
+                "value": "Shirt",
+                "source": "explicit",
+                "status": "known",
+                "candidates": []
+              },
+              "color": {
+                "value": null,
+                "source": null,
+                "status": "unknown",
+                "candidates": []
+              },
+              "style": {
+                "value": null,
+                "source": null,
+                "status": "unknown",
+                "candidates": []
+              },
+              "budget_max": {
+                "value": null,
+                "source": null,
+                "status": "unknown",
+                "candidates": []
+              },
+              "brand": {
+                "value": null,
+                "source": null,
+                "status": "unknown",
+                "candidates": []
+              },
+              "visual_notes": {
+                "value": null,
+                "source": null,
+                "status": "unknown",
+                "candidates": []
+              },
+              "language": {
+                "value": "en",
+                "source": "inferred",
+                "status": "known",
+                "candidates": []
+              },
+              "eligible_categories": {
+                "value": null,
+                "source": null,
+                "status": "unknown",
+                "candidates": []
+              }
+            },
+            "occasion": "dinner",
+            "audience": "menswear",
+            "garment": "Shirt",
+            "color": null,
+            "style": null,
+            "budget_max": null,
+            "brand": null,
+            "visual_notes": null,
+            "language": "en",
+            "excluded_ids": [],
+            "shown_ids": [],
+            "pending_question": {
+              "id": "q1",
+              "type": "choice",
+              "slot": "style",
+              "prompt": "What style do you prefer for the dinner outfit? Formal, casual, or semi-formal?",
+              "options": [
+                "formal",
+                "casual",
+                "semi-formal"
+              ]
+            },
+            "working_assumption": null,
+            "recommendation_mode": "outfit",
+            "outfit_items": [
+              {
+                "item_id": "item_1",
+                "role": "top",
+                "garment": "Shirt",
+                "style": null,
+                "color": null,
+                "eligible_categories": [
+                  "Shirt"
+                ],
+                "status": "known",
+                "candidates": [],
+                "source": "explicit"
+              },
+              {
+                "item_id": "item_2",
+                "role": "bottom",
+                "garment": "Trousers",
+                "style": null,
+                "color": null,
+                "eligible_categories": [
+                  "Trousers"
+                ],
+                "status": "known",
+                "candidates": [],
+                "source": "explicit"
+              }
+            ],
+            "pending_offer": null,
+            "state_version": 3,
+            "last_failure_stage": null
+          },
+          "constraints": {
+            "audience": "menswear",
+            "budget_max": null,
+            "allowed_categories": [
+              "Shirt"
+            ],
+            "garment_filter_active": true
+          },
+          "products": [],
+          "outfits": [],
+          "failure_stage": null,
+          "pending_offer": null,
+          "vision_judge": null,
+          "vision_judge_calls_this_turn": 0,
+          "failure_label": "outfit_path_no_complete"
+        }
+      ],
+      "notes": "Replace one outfit item only"
+    }
+  ],
+  "post_fix_smoke": {
+    "note": "After exact per-item category enforcement, shirt+pants returns Shirt + Pants (not Trousers unless garment is Trousers).",
+    "primary_success_turn": 3,
+    "primary_outcome": "outfit mode complete shirt+bottom from turn 3; sure/yes no longer empty-loop once results exist",
+    "baseline_pre_outfit_labels": [
+      "clarification",
+      "no_strong_after_single_pool_judge"
+    ],
+    "verified_at": "2026-10-27T08:39:38.377734+00:00"
+  }
+}

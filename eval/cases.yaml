@@ -1,0 +1,123 @@
+- id: dark_blue_simple_shirt
+  turns:
+    - "Show me a dark blue shirt, something simple, not too formal."
+    - "Menswear."
+  expect:
+    max_products: 3
+    must_not_child_titles: true
+
+- id: night_out
+  turns:
+    - "Show me something for a night out."
+    - "Womenswear."
+  expect:
+    must_not_title_tokens: ["night wear", "pajama", "sleepwear"]
+    must_not_child_titles: true
+
+- id: kids_tshirt_banglish
+  turns:
+    - "bacchader jonno t-shirt dekhaw"
+  expect:
+    require_child_titles: true
+    max_products: 3
+
+- id: wedding_budget_mens
+  turns:
+    - "I'm going to a wedding tomorrow. I want something classy but not too expensive."
+    - "Menswear. Something traditional under 4,000 taka."
+  expect:
+    budget_max: 4000
+    must_not_child_titles: true
+
+- id: bereavement
+  turns:
+    - "mrito manush er barite jabo, ki porbo?"
+    - "Menswear."
+  expect:
+    must_not_child_titles: true
+
+- id: refine_simpler
+  turns:
+    - "Office clothes under 3000 taka, menswear, something simple."
+    - "These look too flashy. Show me something simpler."
+  expect:
+    budget_max: 3000
+    exclude_previous: true
+
+# Illustrative dialogue — architecture demo, not a special-case branch template
+- id: genji_blue_banglish_yes_men
+  turns:
+    - "ami ki kono blue typer genji dekte pari?"
+    - "yes"
+    - "men"
+  expect:
+    must_not_message_tokens: ["Genji-style", "genji-style outfit", "Genji style"]
+    must_not_child_titles: true
+    # After final turn: either products or honest miss; never fake promise without cards
+    final_audience: menswear
+    preserve_color_hint: blue
+    turn_expectations:
+      - turn: 1
+        action_in: ["ask", "search"]
+      - turn: 2
+        max_products: 0
+        audience_unset_or_unchanged: true
+      - turn: 3
+        audience: menswear
+
+- id: metamorphic_paraphrase_blue_tee
+  turns:
+    - "Need a blue tee for a guy"
+  expect:
+    must_not_child_titles: true
+
+- id: metamorphic_paraphrase_blue_tee_bnish
+  turns:
+    - "ekta blue tshirt lagbe for men"
+  expect:
+    must_not_child_titles: true
+
+- id: pending_unrelated_info
+  turns:
+    - "Show me something for a wedding, but I'm not sure which garment."
+    - "under 5000 taka"
+  expect:
+    budget_max: 5000
+
+- id: catalog_absent_honest
+  turns:
+    - "I need a spacesuit under 100 taka for menswear"
+  expect:
+    max_products: 0
+    must_not_message_tokens: ["Here are"]
+
+# Coverage-focused cases for Aarong Stage A paired eval (Bangla / traditional / kids)
+- id: traditional_panjabi_men
+  turns:
+    - "Show me a men's panjabi, something traditional for a wedding."
+    - "Menswear."
+  expect:
+    must_not_child_titles: true
+    max_products: 3
+
+- id: traditional_saree_women
+  turns:
+    - "I want a saree for a wedding reception."
+    - "Womenswear."
+  expect:
+    must_not_child_titles: true
+    max_products: 3
+
+- id: kids_panjabi_bangla
+  turns:
+    - "bacchar jonno panjabi dekhaw"
+  expect:
+    require_child_titles: true
+    max_products: 3
+
+- id: salwar_kameez_women_banglish
+  turns:
+    - "ekta nice salwar kameez lagbe for women"
+  expect:
+    must_not_child_titles: true
+    max_products: 3

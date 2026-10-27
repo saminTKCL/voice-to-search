@@ -1,0 +1,19 @@
+- id: dark_blue_casual_shirt
+  text: "Dark blue understated casual shirt, minimal decoration, relaxed everyday look"
+  prefer_title_tokens: ["shirt"]
+  avoid_title_tokens: ["night wear", "pajama", "kids", "boy", "girl"]
+
+- id: night_out
+  text: "Stylish adult outfit for a social evening night out, fashionable not sleepwear"
+  prefer_title_tokens: []
+  avoid_title_tokens: ["night wear", "pajama", "sleep", "(2-", "(3-", "(4-", "(5-", "(6-"]
+
+- id: simple_office
+  text: "Simple professional office clothing, understated formal or smart casual"
+  prefer_title_tokens: []
+  avoid_title_tokens: ["kids", "boy", "girl"]
+
+- id: traditional_mens
+  text: "Traditional menswear panjabi or kurta, elegant understated festive look"
+  prefer_title_tokens: ["panjabi", "kurta", "punjabi"]
+  avoid_title_tokens: ["kids", "boy"]
