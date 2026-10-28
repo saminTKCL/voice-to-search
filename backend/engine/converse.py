@@ -18,7 +18,7 @@ from backend.engine.dialog_policy import (
 )
 from backend.engine.openai_client import chat_complete
 from backend.engine.outfit_expand import apply_scoped_color_update, expand_outfit_from_single_item
-from backend.engine.session import SessionState
+from backend.engine.session import SessionState, SlotValue
 
 logger = logging.getLogger(__name__)
 
@@ -30,7 +30,7 @@ def detect_language(text: str) -> str:
 
 
 UNDERSTAND_PROMPT = """You are the language-understanding component of Fitting Room, a Bangladesh fashion shopping assistant.
-Shoppers use English, Bengali, or Banglish. Interpret meaning with conversation context and the current shopping state.
+Shoppers use English, Bangla (Bangladesh), or Banglish. Interpret meaning with conversation context and the current shopping state.
 
 You receive catalog_categories — exact supported product category labels ("T-Shirt" ≠ "Shirt" ≠ "Polo Shirt").
 
@@ -116,18 +116,32 @@ Return ONLY JSON with this shape:
     "scope": "session|outfit|item",
     "item_id": null,
     "required_for_search": false,
-    "prompt": "one useful question in the shopper's language",
+    "prompt": "one useful spoken question matching the shopper's register (BD Bangla / Banglish / English)",
     "options": ["..."],
     "replace_existing": false
   },
   "proposed_action": "ask|search|chat",
   "visual_search_description": "English appearance description for single-item search, or null",
-  "reply_draft": "natural reply draft — NOT proof that products were found",
+  "reply_draft": "short spoken companion line in the shopper's register — never canned; NOT proof products were found",
   "working_assumption": null,
   "recommendation_mode": "single_item|alternatives|comparison|outfit|multiple_independent_items",
   "goal_intent": "continue|refine|replace",
   "aesthetic_updates": {}
 }
+
+Spoken language / reply_draft (critical for Bangladesh voice):
+- Match SCRIPT as well as language:
+  • Bangla script input → colloquial BD Bangla script reply (Dhaka shop talk).
+  • Latin Banglish (e.g. "black panjabi dao") → short Banglish in Latin script, not Bangla letters.
+  • Clear English → English.
+- BD spoken vibe when using Bangla script: short, warm, everyday — NOT West Bengal literary/shuddho
+  Bengali, NOT stiff translated English.
+- Good vibe examples (style only — do not copy blindly):
+  Bangla: "কালো পাঞ্জাবি দেখাচ্ছি—কেমন লাগছে?", "এইগুলো দেখেন তো।", "এই কালারে মিল পাইনি—অন্য কালার চলবে?"
+  Banglish: "Black panjabi dekhacchi — slim naki regular?"
+- Avoid: overly formal phrasing, Indian Bengali idioms, long essays, calqued English shopping copy.
+- Keep product/English fashion terms when natural (panjabi, genji, saree, T-shirt).
+- reply_draft and proposed_pending.prompt must both follow this register. Max ~2 short spoken sentences.
 
 Rules:
 - Emit state CHANGES as operations. Do not dump a full state overwrite.
@@ -151,11 +165,17 @@ Rules:
 - Local clothing terms (e.g. genji): keep ambiguous with catalog-oriented candidates; never invent foreign styles.
 - clarification_useful: missing attributes are not automatic requirements. Shirt+pants+casual+menswear is enough to search.
   Optional color/style alone must not block search. required_for_search=true only for blocking garment/audience choices.
+- Search vs clarify (critical for trust): NEVER do both in one turn.
+  If proposed_action is "search", set clarification_useful=false, omit proposed_pending, and write reply_draft as a
+  short presentational line only (e.g. showing options) — do NOT ask subtype/style/color/formal-vs-casual in that draft.
+  Ask subtype only when proposed_action is "ask" and you are NOT searching yet.
 - pending_resolution follows question TYPE. If pending_question.slot is pending_offer, bare yes/sure may resolve yes_no.
 - When a pending_offer exists and the user gives a NEW shopping request (not yes/no), do not force-resolve the offer;
   emit updates for the new request (backend invalidates the offer).
 - proposed_action is a proposal only. reply_draft must not claim product cards exist.
-- Language: bn for Bengali script / Bangla-dominant Banglish; else en.
+- Always write reply_draft as a short spoken companion line in the shopper's register
+  (search success, miss, or clarify). Do not use fixed English catalog boilerplate.
+- Language slot: bn for Bangla script / Bangla-dominant Banglish; else en.
 """
 
 
@@ -172,6 +192,8 @@ def understand_turn(
     user_message: str,
     catalog_categories: Optional[list[str]] = None,
 ) -> dict[str, Any]:
+    import time
+
     language_hint = detect_language(user_message)
     payload = {
         "shopping_state": session.snapshot(),
@@ -181,14 +203,18 @@ def understand_turn(
         "language_hint": language_hint,
         "catalog_categories": catalog_categories or [],
     }
+    t0 = time.perf_counter()
     response = chat_complete(
         messages=[
             {"role": "system", "content": UNDERSTAND_PROMPT},
             {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
         ],
-        max_tokens=config.OPENAI_MAX_OUTPUT_TOKENS,
+        # Cap completion budget — understand JSON rarely needs the full judge budget
+        max_tokens=min(1600, int(config.OPENAI_MAX_OUTPUT_TOKENS)),
         temperature=0.2,
     )
+    understand_ms = int((time.perf_counter() - t0) * 1000)
+    logger.info("understand_ms=%s", understand_ms)
     raw = response.choices[0].message.content or "{}"
     try:
         data = _parse_json(raw)
@@ -214,7 +240,7 @@ def understand_turn(
                 "type": "open",
                 "slot": "garment",
                 "prompt": (
-                    "আপনি কী ধরনের পোশাক খুঁজছেন?"
+                    "কী ধরনের পোশাক খুঁজছেন বলুন তো?"
                     if language_hint == "bn"
                     else "What kind of clothing are you looking for?"
                 ),
@@ -400,11 +426,22 @@ def converse_turn(
     ):
         session.invalidate_offer("new_request")
 
-    # Fresh garment ask: clear sticky exploratory alts from prior request
+    # Fresh garment ask: clear sticky catalog filters / alts from prior request
     if substantive_garment and not correction_only and force_req:
         session.assistant_suggestions = []
         session.pending_broader_candidates = []
         session.authorized_alternative = None
+        session.search_interpretation = {}
+        session.last_catalog_resolution = None
+        # Drop stale eligible labels (e.g. prior Saree) so they cannot drive the new search
+        session.slots["eligible_categories"] = SlotValue(
+            value=[],
+            source="inferred",
+            status="unknown",
+            candidates=[],
+        )
+        # New garment goal — do not keep prior product cards in "shown" memory
+        session.shown_ids = []
 
     broader_from_model: list[str] = []
     raw_broader = data.get("broader_candidate_categories")
@@ -618,6 +655,17 @@ def converse_turn(
         if session.pending_question and session.pending_question.slot in _OPTIONAL_ASK_SLOTS:
             session.set_pending(None)
 
+    # Model wants to search this turn → do not stack a subtype/style pending alongside it
+    _proposed_act = str(data.get("proposed_action") or "").lower()
+    if _proposed_act == "search":
+        clarification_useful = False
+        pend = data.get("proposed_pending")
+        if isinstance(pend, dict):
+            pslot = str(pend.get("slot") or "")
+            g_known = session.get("garment").status == "known" or bool(session.working_assumption)
+            if pslot in _OPTIONAL_ASK_SLOTS or (pslot == "garment" and g_known):
+                data = {**data, "proposed_pending": None}
+
     if not (session.pending_offer and not session.pending_offer.consumed):
         install_pending_from_model(
             session,
@@ -666,6 +714,16 @@ def converse_turn(
         ):
             action = "chat"
 
+    # Same-turn trust: if we are searching, drop optional subtype/style/color asks
+    # so we never show cards and also demand a subcategory in one breath.
+    if action == "search":
+        clarification_useful = False
+        pq = session.pending_question
+        if pq and pq.slot != "pending_offer":
+            g_known = session.get("garment").status == "known" or bool(session.working_assumption)
+            if pq.slot in _OPTIONAL_ASK_SLOTS or (pq.slot == "garment" and g_known):
+                session.set_pending(None)
+
     progress = validate_turn_progress(
         session,
         action=action,
@@ -706,12 +764,18 @@ def converse_turn(
     reply_draft = data.get("reply_draft")
     can_claim = bool((session.last_catalog_resolution or {}).get("can_claim_available"))
     reply_draft = strip_unverified_availability_claims(str(reply_draft or ""), can_claim) or reply_draft
-    if action == "chat" and status in {
-        "no_verified_match",
-        "verification_failed",
-        "alternative_only",
-        "possible_match",
-    }:
+    # Prefer the model's natural wording; static availability copy only if draft empty
+    if (
+        action == "chat"
+        and status
+        in {
+            "no_verified_match",
+            "verification_failed",
+            "alternative_only",
+            "possible_match",
+        }
+        and not (reply_draft or "").strip()
+    ):
         lang = session.scalar("language") or "en"
         reply_draft = honest_availability_message(session, language=str(lang))
 
@@ -862,7 +926,9 @@ def reconsider_action(
             "Return JSON {proposed_action, reply_draft, visual_search_description, "
             "clarification_useful, proposed_pending, working_assumption, updates}. "
             "Prefer ask with one useful question, or chat with an honest miss. "
-            "Do not invent products. Missing optional attributes are not automatic asks."
+            "Do not invent products. Missing optional attributes are not automatic asks. "
+            "reply_draft / prompts: spoken Bangladeshi Bangla or Banglish when language is bn — "
+            "colloquial Dhaka-shop style, not literary Indian Bengali."
         ),
     }
     response = chat_complete(

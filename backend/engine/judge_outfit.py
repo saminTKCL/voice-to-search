@@ -140,6 +140,8 @@ def judge_outfits(
         ],
         max_tokens=max(config.OPENAI_MAX_OUTPUT_TOKENS, 1500),
         temperature=0.2,
+        model=config.OPENAI_JUDGE_MODEL,
+        reasoning_effort=config.OPENAI_JUDGE_REASONING_EFFORT,
     )
     raw = response.choices[0].message.content or "{}"
     judgments: list[dict[str, Any]] = []

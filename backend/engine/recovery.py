@@ -30,6 +30,76 @@ _CF_CACHE: dict[str, dict[str, Any]] = {}
 _MAX_CF_CANDIDATES = 4
 
 
+def _session_lang(session: SessionState) -> str:
+    lang = str(session.scalar("language") or "en").lower()
+    return "bn" if lang.startswith("bn") else "en"
+
+
+def recovery_offer_prompt(
+    kind: str,
+    *,
+    language: str = "en",
+    role: str = "",
+    req: str = "",
+    alt: str = "",
+    label: str = "",
+) -> str:
+    """
+    Spoken companion CTA for recovery offers — match shopper register.
+    bn = colloquial BD Bangla; en = natural short English (not stiff templates).
+    """
+    bn = language == "bn"
+    role = (role or "item").strip() or "item"
+    req = (req or "that").strip() or "that"
+    alt = (alt or "").strip()
+    label = (label or "").strip()
+
+    if kind == "color_remove":
+        return (
+            "এই কালারে মিল পাইনি—কালার বাদ দিয়ে আবার খুঁজি?"
+            if bn
+            else "No match in that color — try without the color filter?"
+        )
+    if kind == "style_remove":
+        return (
+            "স্টাইল শর্তটা শিথিল করে আবার দেখি?"
+            if bn
+            else "Want to loosen the style and search again?"
+        )
+    if kind == "budget_remove":
+        return (
+            "বাজেটের জন্য আটকে যাচ্ছে মনে হচ্ছে—বাজেট ছাড়া খুঁজব?"
+            if bn
+            else "Budget might be blocking it — search without that cap?"
+        )
+    if kind == "complement_add":
+        return (
+            f"{label}ও সাথে দেখব? বদলে নয়, অ্যাড করে।"
+            if bn
+            else f"Also look for {label} to go with this (not instead)?"
+        )
+    if kind == "substitute":
+        return (
+            f"'{req}' এ মিল পাইনি—'{alt}' দেখি?"
+            if bn
+            else f"Couldn't verify {req} — try {alt} instead?"
+        )
+    if kind == "item_color_remove":
+        return (
+            f"আপনার {role} এর কালার শর্ত খুলে আবার চেষ্টা করি?"
+            if bn
+            else f"Widen color on your {role} and try again?"
+        )
+    if kind == "item_style_remove":
+        return (
+            f"{role} এর স্টাইল শর্ত শিথিল করি?"
+            if bn
+            else f"Loosen style on your {role} and try again?"
+        )
+    # default adjust
+    return "সার্চ একটু বদলে আবার চেষ্টা করি?" if bn else "Adjust the search and try again?"
+
+
 @dataclass
 class CounterfactualResult:
     change: dict[str, Any]
@@ -239,11 +309,14 @@ def generate_counterfactual_candidates(
     details = diagnosis.details or {}
     per_item = details.get("per_item") or []
     res = session.last_catalog_resolution or {}
+    lang = _session_lang(session)
 
     # LLM / diagnosis-proposed recovery actions (validated later by CF)
     for raw in details.get("proposed_recovery_actions") or []:
         if isinstance(raw, dict) and raw.get("slot") and raw.get("operation"):
-            prompt = str(raw.get("prompt") or "Should I adjust the search and try again?")
+            prompt = str(
+                raw.get("prompt") or recovery_offer_prompt("default", language=lang)
+            )
             change = {k: v for k, v in raw.items() if k != "prompt"}
             if _constraint_present(session, change) or change.get("operation") != "remove":
                 alts.append((change, prompt))
@@ -253,14 +326,14 @@ def generate_counterfactual_candidates(
         alts.append(
             (
                 {"scope": "global", "slot": "color", "operation": "remove"},
-                "I can drop the color preference and search again — want me to try that?",
+                recovery_offer_prompt("color_remove", language=lang),
             )
         )
     if session.scalar("style"):
         alts.append(
             (
                 {"scope": "global", "slot": "style", "operation": "remove"},
-                "I can relax the style preference and search again — want me to try that?",
+                recovery_offer_prompt("style_remove", language=lang),
             )
         )
 
@@ -269,7 +342,7 @@ def generate_counterfactual_candidates(
         alts.append(
             (
                 {"scope": "global", "slot": "budget_max", "operation": "remove"},
-                "Your budget may be blocking matches. Want me to search without that budget cap?",
+                recovery_offer_prompt("budget_remove", language=lang),
             )
         )
 
@@ -303,10 +376,7 @@ def generate_counterfactual_candidates(
                         "role": "item",
                         "relationship": "complement",
                     },
-                    (
-                        f"Would you like me to also look for {lab} to go with your request "
-                        f"(not instead of it)?"
-                    ),
+                    recovery_offer_prompt("complement_add", language=lang, label=lab),
                 )
             )
             continue
@@ -337,9 +407,11 @@ def generate_counterfactual_candidates(
                         "value": alt_garment,
                         "relationship": "substitute",
                     },
-                    (
-                        f"I couldn't verify matches for {req}. "
-                        f"Would you like me to consider {alt_garment} instead?"
+                    recovery_offer_prompt(
+                        "substitute",
+                        language=lang,
+                        req=str(req or "that"),
+                        alt=alt_garment,
                     ),
                 )
             )
@@ -382,9 +454,11 @@ def generate_counterfactual_candidates(
                             "value": alt_garment,
                             "relationship": "alternative",
                         },
-                        (
-                            f"I couldn't verify matches for {req or item.role}. "
-                            f"Would you like me to consider {alt_garment} instead?"
+                        recovery_offer_prompt(
+                            "substitute",
+                            language=lang,
+                            req=str(req or item.role or "that"),
+                            alt=alt_garment,
                         ),
                     )
                 )
@@ -397,7 +471,9 @@ def generate_counterfactual_candidates(
                         "slot": "color",
                         "operation": "remove",
                     },
-                    f"Should I widen the color for your {item.role} and try again?",
+                    recovery_offer_prompt(
+                        "item_color_remove", language=lang, role=str(item.role or "item")
+                    ),
                 )
             )
         if item.style:
@@ -409,7 +485,9 @@ def generate_counterfactual_candidates(
                         "slot": "style",
                         "operation": "remove",
                     },
-                    f"I can relax the style preference on your {item.role}. Try that?",
+                    recovery_offer_prompt(
+                        "item_style_remove", language=lang, role=str(item.role or "item")
+                    ),
                 )
             )
 
@@ -470,7 +548,7 @@ def _score_single_shadow(
     from backend.engine.retrieve_visual import retrieve_visual
 
     c = constraints_from_session(shadow, catalog)
-    el = count_eligible(catalog.products, c)
+    el = count_eligible(catalog, c)
     metrics: dict[str, Any] = {
         "eligible": el,
         "strong_total": 0,

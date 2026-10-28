@@ -72,7 +72,7 @@ def retrieve_for_items(
             role=plan.item.role,
             visual_description=plan.visual_description,
         )
-        ic.eligible_count = count_eligible(catalog.products, plan.constraints)
+        ic.eligible_count = count_eligible(catalog, plan.constraints)
         if ic.eligible_count == 0:
             ic.failure = "no_eligible_for_role"
             out.append(ic)

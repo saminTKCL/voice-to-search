@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+import base64
 import logging
+import time
+from concurrent.futures import Future, ThreadPoolExecutor
 from typing import Any, Optional
 
 from backend import config
@@ -31,6 +34,9 @@ from backend.engine.select import select_recommendations
 from backend.engine.session import SessionStore
 
 logger = logging.getLogger(__name__)
+
+# Overlap TTS with retrieve/judge when reply_draft is already known (same voice_tts path)
+_TTS_POOL = ThreadPoolExecutor(max_workers=2, thread_name_prefix="fr_tts")
 
 
 def _has_ungrouped_items(session) -> bool:
@@ -65,12 +71,30 @@ class RecommendationService:
         return self._encoder
 
     def recommend(self, message: str, session_id: Optional[str] = None) -> dict[str, Any]:
+        """Blocking recommend — returns the final payload (same as stream `final` event)."""
+        final: dict[str, Any] | None = None
+        for event in self.recommend_events(message, session_id):
+            if event.get("type") == "final":
+                final = event.get("payload")
+        if final is None:
+            raise RuntimeError("recommend_events did not yield a final payload")
+        return final
+
+    def recommend_events(self, message: str, session_id: Optional[str] = None):
+        """
+        Progressive recommend:
+          1) yield {type: companion} after converse (shopper hears/sees line while search runs)
+          2) yield {type: final, payload: RecommendResponse-shaped dict} after judge/finalize
+        Quality path unchanged — only delivery is staged.
+        """
         from backend.engine.recommendation_log import log_recommendation
         from backend.engine.session_auth import mint_recommendation_id
 
+        t_total = time.perf_counter()
         session, issued_token = self.sessions.get_or_create(session_id)
         session.add_turn("user", message)
 
+        t_understand = time.perf_counter()
         decision = converse_turn(
             session,
             message,
@@ -78,6 +102,7 @@ class RecommendationService:
             category_index=self.catalog.category_index,
             catalog=self.catalog,
         )
+        converse_ms = int((time.perf_counter() - t_understand) * 1000)
         action = decision["action"]
         visual_desc = build_visual_search_description(
             session, decision.get("visual_search_description")
@@ -103,12 +128,13 @@ class RecommendationService:
             from backend.engine.catalog_availability import honest_availability_message
 
             action = "chat"
+            draft = (decision.get("reply_draft") or "").strip()
             decision = {
                 **decision,
-                "reply_draft": honest_availability_message(
+                "reply_draft": draft
+                or honest_availability_message(
                     session, language=str(session.scalar("language") or "en")
-                )
-                or decision.get("reply_draft"),
+                ),
             }
 
         products: list[dict[str, Any]] = []
@@ -118,6 +144,51 @@ class RecommendationService:
         considered: list[dict[str, Any]] = []
         offer_was_accepted = bool(decision.get("offer_accepted") or session.offer_just_accepted)
         did_search = False
+        language = str(session.scalar("language") or "en")
+
+        will_search = action == "search"
+        companion_text = (decision.get("reply_draft") or "").strip()
+        if not will_search:
+            # Ask/chat: companion is the real reply (no cards coming)
+            live_offer_early = validated_live_offer(session)
+            if (
+                not offer_was_accepted
+                and live_offer_early is None
+                and action == "ask"
+            ):
+                companion_text = compose_ask_message(session, decision.get("reply_draft"))
+            elif (
+                not offer_was_accepted
+                and live_offer_early is None
+                and action == "chat"
+                and not session.last_catalog_resolution
+            ):
+                companion_text = compose_chat_message(decision.get("reply_draft"), language)
+            else:
+                companion_text = (decision.get("reply_draft") or "").strip() or companion_text
+
+        companion_payload: dict[str, Any] = {
+            "session_id": session.session_id,
+            "message": companion_text,
+            "language": language,
+            "searching": will_search,
+            "action": action,
+        }
+        if issued_token:
+            companion_payload["session_token"] = issued_token
+        yield {"type": "companion", "payload": companion_payload}
+
+        # Prefetch spoken audio while search/judge runs (quality unchanged; hides TTS latency)
+        tts_future: Future | None = None
+        tts_source = companion_text if will_search else ""
+        if will_search and tts_source:
+            try:
+                from backend.engine.voice_tts import synthesize_speech
+
+                tts_future = _TTS_POOL.submit(synthesize_speech, tts_source)
+            except Exception as exc:  # noqa: BLE001
+                logger.debug("TTS prefetch skip: %s", exc)
+                tts_future = None
 
         if action == "search" and mode == "outfit" and session.outfit_items:
             # Pure outfit: one coordination group spanning all items (preserve path)
@@ -176,7 +247,6 @@ class RecommendationService:
                 },
             )
 
-        language = str(session.scalar("language") or "en")
         live_offer = validated_live_offer(session)
         if (
             not did_search
@@ -271,7 +341,32 @@ class RecommendationService:
         }
         if issued_token:
             out["session_token"] = issued_token
-        return out
+
+        if tts_future is not None:
+            try:
+                if (reply or "").strip() == tts_source:
+                    audio = tts_future.result(timeout=45)
+                    if audio:
+                        out["speech_mp3_base64"] = base64.b64encode(audio).decode("ascii")
+                else:
+                    tts_future.cancel()
+            except Exception as exc:  # noqa: BLE001
+                logger.debug("TTS prefetch unused: %s", exc)
+
+        total_ms = int((time.perf_counter() - t_total) * 1000)
+        logger.info(
+            "recommend_timing converse_ms=%s total_ms=%s action=%s products=%s tts_prefetch=%s",
+            converse_ms,
+            total_ms,
+            action,
+            len(products),
+            bool(out.get("speech_mp3_base64")),
+        )
+        out.setdefault("turn_trace", {})
+        if isinstance(out["turn_trace"], dict):
+            out["turn_trace"]["converse_ms"] = converse_ms
+            out["turn_trace"]["total_ms"] = total_ms
+        yield {"type": "final", "payload": out}
 
     def _recommend_single(
         self,
@@ -287,7 +382,7 @@ class RecommendationService:
         fp = search_fingerprint(session)
         session.last_search_fingerprint = fp
 
-        eligible_n = count_eligible(self.catalog.products, constraints)
+        eligible_n = count_eligible(self.catalog, constraints)
         if eligible_n == 0:
             decision = reconsider_action(
                 session,
@@ -313,12 +408,14 @@ class RecommendationService:
                 return [], diag.stage, action, decision, visual_desc
 
         try:
+            t_ret = time.perf_counter()
             ranked = retrieve_visual(
                 self.catalog,
                 visual_desc,
                 constraints,
                 encoder=self.encoder(),
             )
+            retrieve_ms = int((time.perf_counter() - t_ret) * 1000)
             if not ranked:
                 decision = reconsider_action(
                     session,
@@ -334,19 +431,30 @@ class RecommendationService:
                 )
                 constraints = constraints_from_session(session, self.catalog)
                 if action == "search":
+                    t_ret = time.perf_counter()
                     ranked = retrieve_visual(
                         self.catalog,
                         visual_desc,
                         constraints,
                         encoder=self.encoder(),
                     )
+                    retrieve_ms += int((time.perf_counter() - t_ret) * 1000)
 
+            judge_ms = 0
             if action == "search" and ranked:
+                t_judge = time.perf_counter()
                 judged = judge_candidates(
                     ranked,
                     session=session,
                     visual_search_description=visual_desc,
                     shopper_message=message,
+                )
+                judge_ms = int((time.perf_counter() - t_judge) * 1000)
+                logger.info(
+                    "search_timing retrieve_ms=%s judge_ms=%s ranked=%s",
+                    retrieve_ms,
+                    judge_ms,
+                    len(ranked),
                 )
                 judged = [j for j in judged if is_eligible(j.product, constraints)[0]]
                 chosen = select_recommendations(judged)
@@ -380,12 +488,13 @@ class RecommendationService:
                     elif not products:
                         from backend.engine.catalog_availability import honest_availability_message
 
+                        draft = (decision.get("reply_draft") or "").strip()
                         decision = {
                             **decision,
-                            "reply_draft": honest_availability_message(
+                            "reply_draft": draft
+                            or honest_availability_message(
                                 session, language=str(session.scalar("language") or "en")
-                            )
-                            or decision.get("reply_draft"),
+                            ),
                         }
                         action = "chat"
             elif action == "search":
@@ -406,12 +515,13 @@ class RecommendationService:
                 else:
                     from backend.engine.catalog_availability import honest_availability_message
 
+                    draft = (decision.get("reply_draft") or "").strip()
                     decision = {
                         **decision,
-                        "reply_draft": honest_availability_message(
+                        "reply_draft": draft
+                        or honest_availability_message(
                             session, language=str(session.scalar("language") or "en")
-                        )
-                        or decision.get("reply_draft"),
+                        ),
                     }
                     action = "chat"
         except Exception:
@@ -931,9 +1041,11 @@ class RecommendationService:
                 "alternative_only",
             } and not res.get("can_claim_available"):
                 lang = session.scalar("language") or "en"
+                draft = (decision.get("reply_draft") or "").strip()
                 decision = {
                     **decision,
-                    "reply_draft": honest_availability_message(session, language=str(lang)),
+                    "reply_draft": draft
+                    or honest_availability_message(session, language=str(lang)),
                 }
                 return "chat", visual_desc, decision
             return action, visual_desc, decision
@@ -966,9 +1078,11 @@ class RecommendationService:
             )
             return "search", visual_desc, decision
         lang = session.scalar("language") or "en"
+        draft = (decision.get("reply_draft") or "").strip()
         decision = {
             **decision,
-            "reply_draft": honest_availability_message(session, language=str(lang)),
+            "reply_draft": draft
+            or honest_availability_message(session, language=str(lang)),
         }
         # Offer scoped alternative when related-but-different
         if status == "alternative_only":

@@ -4,7 +4,10 @@ import base64
 import json
 import logging
 import re
+from collections import OrderedDict
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
+from io import BytesIO
 from typing import Any, Optional
 
 from backend import config
@@ -18,6 +21,11 @@ logger = logging.getLogger(__name__)
 # Vision judge needs enough tokens for ~12 short judgment objects
 _JUDGE_MAX_TOKENS = max(int(getattr(config, "OPENAI_MAX_OUTPUT_TOKENS", 1200)), 2500)
 _CHUNK_SIZE = 4
+# Longest edge for judge uploads — clear enough for fit/color; much smaller payloads
+_JUDGE_MAX_EDGE = 768
+_JUDGE_JPEG_QUALITY = 85
+_JUDGE_IMAGE_CACHE: OrderedDict[str, str] = OrderedDict()
+_JUDGE_IMAGE_CACHE_MAX = 256
 
 
 @dataclass
@@ -28,17 +36,49 @@ class JudgedProduct:
     retrieval_score: float
 
 
+def _cache_judge_image(product_id: str, data_url: str) -> str:
+    _JUDGE_IMAGE_CACHE[product_id] = data_url
+    _JUDGE_IMAGE_CACHE.move_to_end(product_id)
+    while len(_JUDGE_IMAGE_CACHE) > _JUDGE_IMAGE_CACHE_MAX:
+        _JUDGE_IMAGE_CACHE.popitem(last=False)
+    return data_url
+
+
 def _image_data_url(product: Product) -> Optional[str]:
+    """Local images: JPEG thumbnail for faster vision upload; same judge model/prompt."""
+    cached = _JUDGE_IMAGE_CACHE.get(product.product_id)
+    if cached:
+        _JUDGE_IMAGE_CACHE.move_to_end(product.product_id)
+        return cached
+
     path = product.local_image_path()
     if path and path.exists():
-        data = path.read_bytes()
-        mime = "image/jpeg"
-        if path.suffix.lower() == ".png":
-            mime = "image/png"
-        elif path.suffix.lower() == ".webp":
-            mime = "image/webp"
-        b64 = base64.b64encode(data).decode("ascii")
-        return f"data:{mime};base64,{b64}"
+        try:
+            from PIL import Image
+
+            with Image.open(path) as im:
+                im = im.convert("RGB")
+                w, h = im.size
+                scale = min(1.0, float(_JUDGE_MAX_EDGE) / float(max(w, h) or 1))
+                if scale < 1.0:
+                    im = im.resize(
+                        (max(1, int(w * scale)), max(1, int(h * scale))),
+                        Image.Resampling.LANCZOS,
+                    )
+                buf = BytesIO()
+                im.save(buf, format="JPEG", quality=_JUDGE_JPEG_QUALITY, optimize=True)
+                b64 = base64.b64encode(buf.getvalue()).decode("ascii")
+                return _cache_judge_image(product.product_id, f"data:image/jpeg;base64,{b64}")
+        except Exception as exc:
+            logger.debug("judge image resize failed (%s); using raw bytes", exc)
+            data = path.read_bytes()
+            mime = "image/jpeg"
+            if path.suffix.lower() == ".png":
+                mime = "image/png"
+            elif path.suffix.lower() == ".webp":
+                mime = "image/webp"
+            b64 = base64.b64encode(data).decode("ascii")
+            return _cache_judge_image(product.product_id, f"data:{mime};base64,{b64}")
     url = product.primary_image_url
     return url or None
 
@@ -152,6 +192,7 @@ def _build_content(
         )
         image = _image_data_url(p)
         if image:
+            # Default detail; resized JPEG already limits tokens/transfer without detail=low
             content.append({"type": "image_url", "image_url": {"url": image}})
         else:
             content.append(
@@ -177,6 +218,8 @@ def _judge_batch(
         ],
         max_tokens=_JUDGE_MAX_TOKENS,
         temperature=0.2,
+        model=config.OPENAI_JUDGE_MODEL,
+        reasoning_effort=config.OPENAI_JUDGE_REASONING_EFFORT,
     )
     raw = response.choices[0].message.content or "{}"
     judgments = _extract_judgments(raw)
@@ -219,24 +262,68 @@ def judge_candidates(
     shopper_message: str,
     limit: int | None = None,
 ) -> list[JudgedProduct]:
+    import time
+
     limit = limit or config.JUDGE_TOP_K
     batch = candidates[:limit]
     if not batch:
         return []
 
+    t0 = time.perf_counter()
     # First try full batch; if too many unjudged, retry missing in small chunks
     out = _judge_batch(batch, session, visual_search_description, shopper_message)
+    strong_n = sum(1 for j in out if (j.fit or "").lower() == "strong")
     unjudged_ids = {j.product.product_id for j in out if j.fit == "unjudged"}
-    if not unjudged_ids:
+    # Enough strong picks for MAX_PRODUCTS — skip expensive retry round-trips
+    if not unjudged_ids or strong_n >= config.MAX_PRODUCTS:
+        logger.info(
+            "judge_ms=%s batch=%s strong=%s retry=skipped model=%s effort=%s",
+            int((time.perf_counter() - t0) * 1000),
+            len(batch),
+            strong_n,
+            config.OPENAI_JUDGE_MODEL,
+            config.OPENAI_JUDGE_REASONING_EFFORT,
+        )
         return out
 
     by_id = {j.product.product_id: j for j in out}
     missing = [s for s in batch if s.product.product_id in unjudged_ids]
-    for i in range(0, len(missing), _CHUNK_SIZE):
-        chunk = missing[i : i + _CHUNK_SIZE]
-        retried = _judge_batch(chunk, session, visual_search_description, shopper_message)
+    chunks = [
+        missing[i : i + _CHUNK_SIZE] for i in range(0, len(missing), _CHUNK_SIZE)
+    ]
+
+    def _merge_retry(retried: list[JudgedProduct]) -> None:
         for j in retried:
             if j.fit != "unjudged" or by_id[j.product.product_id].fit == "unjudged":
                 by_id[j.product.product_id] = j
 
+    if len(chunks) <= 1:
+        for chunk in chunks:
+            _merge_retry(
+                _judge_batch(chunk, session, visual_search_description, shopper_message)
+            )
+    else:
+        # Same model/prompt per chunk — parallelize only the retry round-trips
+        with ThreadPoolExecutor(max_workers=min(3, len(chunks))) as pool:
+            futs = [
+                pool.submit(
+                    _judge_batch,
+                    chunk,
+                    session,
+                    visual_search_description,
+                    shopper_message,
+                )
+                for chunk in chunks
+            ]
+            for fut in as_completed(futs):
+                _merge_retry(fut.result())
+
+    logger.info(
+        "judge_ms=%s batch=%s strong=%s retry=yes model=%s effort=%s",
+        int((time.perf_counter() - t0) * 1000),
+        len(batch),
+        strong_n,
+        config.OPENAI_JUDGE_MODEL,
+        config.OPENAI_JUDGE_REASONING_EFFORT,
+    )
     return [by_id[s.product.product_id] for s in batch]

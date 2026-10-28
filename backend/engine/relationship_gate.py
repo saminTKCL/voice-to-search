@@ -84,7 +84,7 @@ def verify_substitute_suitability(
         brand=session.scalar("brand"),
         budget_max=session.scalar("budget_max"),
     )
-    el = count_eligible(catalog.products, c)
+    el = count_eligible(catalog, c)
     out["eligible"] = el
     if el <= 0:
         out["reason"] = "no_eligible_products"

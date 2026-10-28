@@ -1,15 +1,18 @@
 from __future__ import annotations
 
-import re
-from typing import Iterable, Optional
+import unicodedata
+from typing import Any, Iterable, Optional
 
 
 def normalize_category_key(text: str) -> str:
-    """Canonical key for exact category identity — never substring-of-another-category."""
-    s = (text or "").strip().lower()
+    """Canonical key for exact category identity — never substring-of-another-category.
+
+    Unicode-safe: NFKC + casefold; keep letters, marks (e.g. Bengali vowel signs),
+    and numbers. Punctuation/spaces are dropped.
+    """
+    s = unicodedata.normalize("NFKC", text or "").casefold()
     s = s.replace("&", " and ")
-    s = re.sub(r"[^a-z0-9]+", "", s)
-    return s
+    return "".join(c for c in s if unicodedata.category(c)[0] in {"L", "M", "N"})
 
 
 def build_category_index(categories: Iterable[str]) -> dict[str, str]:
@@ -75,3 +78,37 @@ def product_matches_categories(*, category: str, allowed: list[str]) -> bool:
     cat_key = normalize_category_key(cat)
     allowed_keys = {normalize_category_key(c) for c in allowed}
     return cat_key in allowed_keys
+
+
+def equivalent_categories_from_relationships(
+    relationships: Optional[list[Any]],
+    *,
+    catalog_categories: Iterable[str],
+    catalog_index: Optional[dict[str, str]] = None,
+) -> list[str]:
+    """
+    Catalog labels proposed as relationship=equivalent by understand.
+
+    Only exact catalog vocabulary (or normalize hit). Never treats substitute
+    as auto-search equivalent.
+    """
+    present = {str(c).strip() for c in (catalog_categories or []) if c and str(c).strip()}
+    if not present:
+        return []
+    index = catalog_index or build_category_index(present)
+    out: list[str] = []
+    seen: set[str] = set()
+    for row in relationships or []:
+        if not isinstance(row, dict):
+            continue
+        rel = str(row.get("relationship") or "").strip().lower()
+        if rel != "equivalent":
+            continue
+        label = str(row.get("catalog_label") or "").strip()
+        if not label:
+            continue
+        canonical = label if label in present else index.get(normalize_category_key(label))
+        if canonical and canonical not in seen:
+            out.append(canonical)
+            seen.add(canonical)
+    return out

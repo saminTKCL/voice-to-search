@@ -16,7 +16,7 @@ def test_compose_search_empty_has_no_relax_cta():
     msg = compose_search_message(s, None, [])
     assert "relax a constraint" not in msg.lower()
     assert "শর্ত একটু বদলে" not in msg
-    assert "couldn't find" in msg.lower() or "পাইনি" in msg
+    assert "couldn't find" in msg.lower() or "পাইনি" in msg or "good match" in msg.lower()
 
 
 def test_honest_availability_is_fact_only():

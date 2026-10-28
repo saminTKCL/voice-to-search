@@ -90,6 +90,8 @@ class RecommendResponse(BaseModel):
     action: Literal["ask", "search", "chat"] = "chat"
     failure_stage: Optional[str] = None
     recommendation_mode: Optional[str] = None
+    # Prefetched TTS (mp3) overlapped with search/judge — same synthesizer as /v1/speak
+    speech_mp3_base64: Optional[str] = None
 
 
 class ImpressionRequest(BaseModel):
@@ -148,6 +150,7 @@ class TranscribeResponse(BaseModel):
     transcript_normalized: Optional[str] = None
     language: str = "en"
     asr_model: Optional[str] = None
+    asr_ms: Optional[int] = None
 
 
 class HealthResponse(BaseModel):

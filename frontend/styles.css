@@ -232,8 +232,7 @@ html, body {
   gap: 0.3rem;
 }
 
-.outfit-feedback,
-.pairwise {
+.outfit-feedback {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -252,9 +251,6 @@ html, body {
   color: var(--accent);
   border-color: rgba(196, 120, 58, 0.55);
 }
-.pairwise.done {
-  opacity: 0.6;
-}
 
 .composer-wrap {
   position: fixed;
@@ -271,49 +267,61 @@ html, body {
   display: flex;
   gap: 0.5rem;
   align-items: center;
+  justify-content: center;
   background: rgba(36, 28, 22, 0.92);
   border: 1px solid var(--line);
   border-radius: 999px;
-  padding: 0.35rem 0.4rem 0.35rem 0.55rem;
+  padding: 0.45rem 0.55rem;
   box-shadow: var(--shadow);
 }
 
-.composer input {
-  flex: 1;
+.composer-voice {
+  max-width: 420px;
+}
+
+.mic-primary {
   border: 0;
-  outline: none;
   background: transparent;
   color: var(--ink);
-  font: inherit;
-  padding: 0.55rem 0.35rem;
-}
-
-.send {
-  border: 0;
-  background: var(--accent);
-  color: var(--accent-ink);
-  font: inherit;
-  font-weight: 600;
-  border-radius: 999px;
-  padding: 0.55rem 1rem;
-  cursor: pointer;
-}
-.send:disabled { opacity: 0.5; cursor: wait; }
-
-.icon-btn {
-  border: 0;
-  background: transparent;
-  color: var(--muted);
-  width: 40px;
-  height: 40px;
+  min-height: 52px;
+  width: 100%;
   border-radius: 999px;
   cursor: pointer;
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+  font: inherit;
+  padding: 0.35rem 1rem;
 }
-.icon-btn.recording {
+.mic-primary:hover {
+  color: var(--accent);
+}
+.mic-primary:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+.mic-primary.recording {
   color: #e25b4a;
   background: rgba(226, 91, 74, 0.12);
+}
+.mic-label {
+  font-size: 0.95rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.asr-note {
+  margin-top: 0.35rem;
+  font-size: 0.8rem;
+  color: var(--muted);
+  text-align: right;
+}
+.asr-hint {
+  margin-top: 0.2rem;
+  font-size: 0.72rem;
+  color: rgba(196, 180, 162, 0.75);
+  text-align: right;
 }
 
 .status {

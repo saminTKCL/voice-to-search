@@ -6,9 +6,13 @@ from dataclasses import dataclass, field
 from typing import Any, Callable, Optional
 
 from backend.engine.catalog import CatalogIndex
-from backend.engine.category_resolver import normalize_category_key, resolve_to_catalog_categories
+from backend.engine.category_resolver import (
+    equivalent_categories_from_relationships,
+    normalize_category_key,
+    resolve_to_catalog_categories,
+)
 from backend.engine.eligibility import Constraints, count_eligible, is_eligible
-from backend.engine.session import SessionState
+from backend.engine.session import SessionState, SlotValue
 
 logger = logging.getLogger(__name__)
 
@@ -292,11 +296,29 @@ def resolve_catalog_availability(
         catalog_index=catalog.category_index,
     ) or []
     exact_exists = bool(exact)
+    rel_label = "exact"
+    # Cross-language / synonym: honor understand equivalent proposals (no extra LLM)
+    if not exact_exists:
+        equiv = equivalent_categories_from_relationships(
+            getattr(session, "last_semantic_relationships", None),
+            catalog_categories=catalog.categories or [],
+            catalog_index=catalog.category_index,
+        )
+        if equiv:
+            exact = list(equiv)
+            exact_exists = True
+            rel_label = "equivalent"
+            session.slots["eligible_categories"] = SlotValue(
+                value=list(exact),
+                source="inferred",
+                status="known",
+                candidates=[],
+            )
 
     try:
         if exact_exists:
             c_exact = _base_constraints(session, exact)
-            n_exact = count_eligible(catalog.products, c_exact)
+            n_exact = count_eligible(catalog, c_exact)
             # Unconstrained-by-budget check for wording
             c_cat_only = Constraints(
                 require_apparel=True,
@@ -304,19 +326,19 @@ def resolve_catalog_availability(
                 garment_filter_active=True,
                 exclude_ids=list(session.excluded_ids),
             )
-            n_cat = count_eligible(catalog.products, c_cat_only)
+            n_cat = count_eligible(catalog, c_cat_only)
             if n_exact > 0:
-                result = _ok_verified(requested, exact, n_exact, relationship="exact")
+                result = _ok_verified(requested, exact, n_exact, relationship=rel_label)
             elif n_cat > 0:
                 result = {
                     "requested_garment": requested,
                     "status": "no_verified_match",
-                    "exact_category_exists": True,
+                    "exact_category_exists": rel_label == "exact",
                     "resolved_categories": exact,
                     "verified_matching_products": 0,
                     "exploratory_categories": exact,
                     "broader_candidates": [],
-                    "relationship": "exact",
+                    "relationship": rel_label,
                     "can_claim_available": False,
                     "can_silently_substitute": False,
                     "constraint_miss": True,
@@ -326,12 +348,12 @@ def resolve_catalog_availability(
                 result = {
                     "requested_garment": requested,
                     "status": "no_verified_match",
-                    "exact_category_exists": True,
+                    "exact_category_exists": rel_label == "exact",
                     "resolved_categories": exact,
                     "verified_matching_products": 0,
                     "exploratory_categories": [],
                     "broader_candidates": broader,
-                    "relationship": "exact",
+                    "relationship": rel_label,
                     "can_claim_available": False,
                     "can_silently_substitute": False,
                     "constraint_miss": False,
@@ -343,7 +365,7 @@ def resolve_catalog_availability(
             n_explore = 0
             if exploratory:
                 c_ex = _base_constraints(session, exploratory)
-                n_explore = count_eligible(catalog.products, c_ex)
+                n_explore = count_eligible(catalog, c_ex)
 
             if n_explore > 0:
                 result = {
@@ -380,7 +402,7 @@ def resolve_catalog_availability(
                     allowed_categories=broader,
                     garment_filter_active=True,
                 )
-                n_loose = count_eligible(catalog.products, c_loose)
+                n_loose = count_eligible(catalog, c_loose)
                 if n_loose > 0:
                     result = {
                         "requested_garment": requested,
@@ -617,7 +639,7 @@ def honest_availability_message(session: SessionState, language: str = "en") -> 
     if key == "constraint_miss":
         if bn:
             return (
-                f"ক্যাটালগে '{requested}' আছে, কিন্তু আপনার শর্তে মানানসই পণ্য পাইনি।"
+                f"'{requested}' ক্যাটাগরিতে জিনিস আছে, কিন্তু আপনার শর্তে মিল পাইনি।"
             )
         return (
             f"I found catalog products in that category, but none match your current "
@@ -625,25 +647,25 @@ def honest_availability_message(session: SessionState, language: str = "en") -> 
         )
     if key == "alternative_only" or res.get("status") == "alternative_only":
         if bn:
-            return f"'{requested}' হিসেবে যাচাই করা মিল পাইনি।"
+            return f"'{requested}' হিসেবে নিশ্চিত মিল পাইনি।"
         return f"I couldn't verify matching products for {requested} in the catalog."
     if key == "verification_failed":
         if bn:
-            return "ক্যাটালগ যাচাই সম্পূর্ণ হয়নি—এখনই নিশ্চিত করে বলতে পারছি না।"
+            return "এখনই নিশ্চিত করে বলতে পারছি না—ক্যাটালগ চেক শেষ হয়নি।"
         return (
             "I couldn't reliably verify catalog matches for that request, "
             "so I can't confirm whether matching products are present."
         )
     if key == "possible_match":
         if bn:
-            return f"কিছু সম্পর্কিত ক্যাটাগরিতে '{requested}' থাকতে পারে—যাচাই চলছে।"
+            return f"'{requested}' অন্য ক্যাটাগরিতেও থাকতে পারে—একটু চেক করছি।"
         return (
             f"I'm checking whether any catalog products match {requested} "
             f"(they may be listed under a broader category)."
         )
     # no_verified_match and default
     if bn:
-        return f"ক্যাটালগে '{requested}' এর যাচাইকৃত মিল পাইনি।"
+        return f"'{requested}' এর মতো যাচাই করা মিল ক্যাটালগে পাইনি।"
     return (
         f"I couldn't find any verified matching {requested} in the current catalog."
     )

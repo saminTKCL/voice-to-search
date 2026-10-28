@@ -26,9 +26,6 @@ def constraints_from_session(
 ) -> Constraints:
     category_index = catalog.category_index if catalog is not None else {}
     gslot = session.get("garment")
-    explicit_cats = session.scalar("eligible_categories")
-    if isinstance(explicit_cats, str):
-        explicit_cats = [explicit_cats]
 
     garment_value = gslot.value if gslot.status == "known" else None
     candidates = None
@@ -46,26 +43,48 @@ def constraints_from_session(
         garment_value = session.working_assumption
         candidates = None
 
+    # Current garment only — do not recycle stale eligible_categories from a prior ask
     allowed = resolve_to_catalog_categories(
         garment_value=str(garment_value) if garment_value else None,
         candidates=candidates,
-        explicit_categories=list(explicit_cats) if explicit_cats else None,
+        explicit_categories=None,
         catalog_index=category_index,
     )
 
-    # Exploratory search categories (do not rewrite requested_garment)
+    # Validated / exploratory cats from THIS turn's availability resolution
+    res = session.last_catalog_resolution if isinstance(session.last_catalog_resolution, dict) else {}
     interp = session.search_interpretation if isinstance(session.search_interpretation, dict) else {}
     explore = list(interp.get("catalog_categories") or [])
-    if explore and (allowed is None or allowed == []):
-        # Permit searching broader catalog labels while requirement stays requested_garment
-        allowed = explore
-    elif explore and allowed:
+    if not explore and res.get("can_claim_available"):
+        explore = list(res.get("resolved_categories") or res.get("exploratory_categories") or [])
+
+    hard_miss = res.get("status") in {"no_verified_match", "verification_failed"} and not res.get(
+        "can_claim_available"
+    )
+    hard_miss_empty = hard_miss and not (
+        res.get("resolved_categories") or res.get("exploratory_categories")
+    )
+
+    if allowed is None:
+        # No garment intent
+        pass
+    elif allowed == []:
+        # Unmapped garment: use THIS turn's exploratory interpretation when present.
+        # Never fall back to a stale eligible_categories slot from a prior ask.
+        if explore and not hard_miss_empty:
+            allowed = list(explore)
+        else:
+            allowed = []
+    elif explore and not hard_miss_empty:
         # Union exact with exploratory for retrieval; judge still uses requested intent
         merged = list(allowed)
         for c in explore:
             if c not in merged:
                 merged.append(c)
         allowed = merged
+
+    if hard_miss_empty and garment_value:
+        allowed = []
 
     return Constraints(
         audience=session.scalar("audience"),
@@ -120,5 +139,19 @@ def filter_products(
     return [p for p in products if is_eligible(p, constraints)[0]]
 
 
-def count_eligible(catalog_products: list[Product], constraints: Constraints) -> int:
+def count_eligible(
+    catalog_products: list[Product] | CatalogIndex,
+    constraints: Constraints,
+) -> int:
+    """
+    Count products passing hard constraints.
+    Prefer CatalogIndex inverted-index path when embeddings are loaded.
+    """
+    if isinstance(catalog_products, CatalogIndex):
+        catalog = catalog_products
+        if catalog.embeddings is not None and catalog.all_embedding_rows is not None:
+            from backend.engine.retrieve_index import count_candidate_rows
+
+            return count_candidate_rows(catalog, constraints)
+        return sum(1 for p in catalog.products if is_eligible(p, constraints)[0])
     return sum(1 for p in catalog_products if is_eligible(p, constraints)[0])

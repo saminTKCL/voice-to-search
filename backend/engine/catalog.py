@@ -141,6 +141,10 @@ class CatalogIndex:
     intelligence_count: int
     category_index: dict[str, str] = field(default_factory=dict)
     categories: list[str] = field(default_factory=list)
+    # Row indexes into embeddings (int32). Built at load for fast retrieve.
+    by_category: dict[str, np.ndarray] = field(default_factory=dict)
+    by_age: dict[str, np.ndarray] = field(default_factory=dict)
+    all_embedding_rows: Optional[np.ndarray] = None
 
     def __len__(self) -> int:
         return len(self.products)
@@ -254,6 +258,11 @@ def load_catalog(
                 f"Embedding shape {embeddings.shape} does not match "
                 f"{len(embedding_ids)} product ids in manifest"
             )
+        embeddings = np.ascontiguousarray(embeddings, dtype=np.float32)
+        # L2-normalize once so FAISS IndexFlatIP ≡ cosine / current NumPy path
+        norms = np.linalg.norm(embeddings, axis=1, keepdims=True)
+        norms = np.maximum(norms, 1e-12)
+        embeddings = embeddings / norms
         id_to_row = {pid: i for i, pid in enumerate(embedding_ids)}
         for product in products:
             product.embedding_index = id_to_row.get(product.product_id, -1)
@@ -270,6 +279,8 @@ def load_catalog(
     # Catalog-vocabulary aliases (same category identity, not slang maps)
     _add_category_aliases(category_index)
 
+    by_category, by_age, all_rows = _build_embedding_row_indexes(products, embeddings)
+
     return CatalogIndex(
         products=products,
         by_id=by_id,
@@ -279,7 +290,47 @@ def load_catalog(
         intelligence_count=len(intel),
         category_index=category_index,
         categories=categories,
+        by_category=by_category,
+        by_age=by_age,
+        all_embedding_rows=all_rows,
     )
+
+
+def _build_embedding_row_indexes(
+    products: list[Product],
+    embeddings: Optional[np.ndarray],
+) -> tuple[dict[str, np.ndarray], dict[str, np.ndarray], Optional[np.ndarray]]:
+    """Map category / age → embedding row indexes for eligible-first retrieve."""
+    if embeddings is None:
+        return {}, {}, None
+
+    cat_lists: dict[str, list[int]] = {}
+    child_rows: list[int] = []
+    non_child_rows: list[int] = []
+    all_rows: list[int] = []
+
+    for product in products:
+        row = product.embedding_index
+        if row is None or row < 0:
+            continue
+        all_rows.append(int(row))
+        cat = (product.category or "").strip()
+        if cat:
+            cat_lists.setdefault(cat, []).append(int(row))
+        if product.age == "child":
+            child_rows.append(int(row))
+        else:
+            non_child_rows.append(int(row))
+
+    by_category = {
+        k: np.asarray(sorted(set(v)), dtype=np.int32) for k, v in cat_lists.items()
+    }
+    by_age = {
+        "child": np.asarray(sorted(set(child_rows)), dtype=np.int32),
+        "non_child": np.asarray(sorted(set(non_child_rows)), dtype=np.int32),
+    }
+    all_arr = np.asarray(sorted(set(all_rows)), dtype=np.int32) if all_rows else np.zeros(0, dtype=np.int32)
+    return by_category, by_age, all_arr
 
 
 def _add_category_aliases(index: dict[str, str]) -> None:

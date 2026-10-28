@@ -30,14 +30,21 @@ OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
 # gpt-5-mini supports vision + reasoning_effort (thinking). gpt-4.1-mini does not.
 OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-5-mini")
 # none|minimal|low|medium|high|xhigh|max — non-none turns thinking on
-OPENAI_REASONING_EFFORT = os.getenv("OPENAI_REASONING_EFFORT", "medium").strip().lower()
+# minimal keeps dialog usable with less latency than low/medium
+OPENAI_REASONING_EFFORT = os.getenv("OPENAI_REASONING_EFFORT", "minimal").strip().lower()
+# Vision/outfit judges: keep thinking cheap (gpt-5-mini rejects effort=none)
+OPENAI_JUDGE_MODEL = os.getenv("OPENAI_JUDGE_MODEL", "").strip() or OPENAI_MODEL
+OPENAI_JUDGE_REASONING_EFFORT = os.getenv(
+    "OPENAI_JUDGE_REASONING_EFFORT", "minimal"
+).strip().lower()
 OPENAI_TIMEOUT_SECONDS = float(os.getenv("OPENAI_TIMEOUT_SECONDS", "120"))
 # Must cover reasoning tokens + visible JSON; raise if judges truncate
 OPENAI_MAX_OUTPUT_TOKENS = int(os.getenv("OPENAI_MAX_OUTPUT_TOKENS", "4000"))
 
 TTS_MODEL = os.getenv("TTS_MODEL", "tts-1")
 TTS_VOICE = os.getenv("TTS_VOICE", "alloy")
-ASR_MODEL = os.getenv("ASR_MODEL", "gpt-transcribe")
+# gpt-4o-mini-transcribe is faster than gpt-transcribe for voice turns
+ASR_MODEL = os.getenv("ASR_MODEL", "gpt-4o-mini-transcribe")
 ASR_NORMALIZE = os.getenv("ASR_NORMALIZE", "0")
 
 # fashion_siglip | siglip2
@@ -47,7 +54,7 @@ HOST = os.getenv("HOST", "0.0.0.0")
 PORT = int(os.getenv("PORT", "8444"))
 
 RETRIEVE_TOP_K = int(os.getenv("RETRIEVE_TOP_K", "40"))
-JUDGE_TOP_K = int(os.getenv("JUDGE_TOP_K", "12"))
+JUDGE_TOP_K = int(os.getenv("JUDGE_TOP_K", "6"))
 MAX_PRODUCTS = 3
 
 ENCODER_MODELS = {

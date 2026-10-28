@@ -4,7 +4,10 @@ import logging
 import re
 from typing import Any, Optional
 
-from backend.engine.category_resolver import resolve_to_catalog_categories
+from backend.engine.category_resolver import (
+    equivalent_categories_from_relationships,
+    resolve_to_catalog_categories,
+)
 from backend.engine.session import PendingQuestion, SessionState, SlotValue
 
 logger = logging.getLogger(__name__)
@@ -66,22 +69,36 @@ def sync_eligible_categories(
     elif g.status == "ambiguous":
         candidates = list(g.candidates or [])
 
-    explicit = session.scalar("eligible_categories")
-    if isinstance(explicit, str):
-        explicit = [explicit]
-
+    # Resolve from current garment / candidates only — never recycle stale eligible
+    # labels from a previous request (that caused wrong-category search bleed).
     resolved = resolve_to_catalog_categories(
         garment_value=garment_value,
         candidates=candidates,
-        explicit_categories=list(explicit) if explicit else None,
+        explicit_categories=None,
         catalog_index=category_index,
     )
     if resolved is None:
         return
+    # When shopper wording does not exact-match catalog English, honor understand
+    # equivalent proposals so eligibility is not forced to [].
+    if not resolved:
+        equiv = equivalent_categories_from_relationships(
+            getattr(session, "last_semantic_relationships", None),
+            catalog_categories=list(category_index.values()),
+            catalog_index=category_index,
+        )
+        if equiv:
+            resolved = list(equiv)
+    # Availability may already have installed validated categories this turn
+    res = getattr(session, "last_catalog_resolution", None) or {}
+    if not resolved and res.get("can_claim_available"):
+        cats = list(res.get("resolved_categories") or res.get("exploratory_categories") or [])
+        if cats:
+            resolved = cats
     session.slots["eligible_categories"] = SlotValue(
         value=list(resolved),
         source="inferred",
-        status="known",
+        status="known" if resolved else "unknown",
         candidates=[],
     )
 
@@ -404,9 +421,10 @@ def install_pending_from_model(
             return
     if not data.get("id"):
         data["id"] = session.new_question_id()
-    # Defaults for required_for_search
+    # Defaults for required_for_search — only garment/audience block search.
+    # Style/color/occasion choices must stay optional (never force ask-over-search).
     if "required_for_search" not in data:
-        data["required_for_search"] = slot in {"garment", "audience"} or data.get("type") == "choice"
+        data["required_for_search"] = slot in {"garment", "audience"}
     data["created_at_version"] = session.state_version
     q = PendingQuestion.from_dict(data)
     if q is None:
@@ -650,7 +668,7 @@ def validated_live_offer(session: SessionState):
 
 def _partial_outfit_base(language: str) -> str:
     if language == "bn":
-        return "কিছু উপযুক্ত পণ্য পেয়েছি, কিন্তু সম্পূর্ণ আউটফিট মেলাতে পারিনি।"
+        return "কিছু জিনিস পেয়েছি, কিন্তু পুরো আউটফিট মিলাতে পারিনি।"
     return (
         "I found some suitable pieces, but couldn't assemble a complete coordinated outfit."
     )
@@ -674,8 +692,8 @@ def _independent_partial_message(session: SessionState, language: str) -> Option
     miss_names = [str(labels.get(o["item_id"], o["item_id"])) for o in missed]
     if language == "bn":
         return (
-            f"{', '.join(ok_names)} এর জন্য মিল পেয়েছি, "
-            f"কিন্তু {', '.join(miss_names)} এর জন্য মানানসই পণ্য পাইনি।"
+            f"{', '.join(ok_names)} পেয়েছি, "
+            f"কিন্তু {', '.join(miss_names)} এর মিল পাইনি।"
         )
     return (
         f"I found matches for {', '.join(ok_names)}, "
@@ -737,15 +755,18 @@ def finalize_recommend_response(
             elif products:
                 base = compose_search_message(session, reply_draft, products)
             else:
-                base = (
-                    "ক্যাটালগ থেকে কিছু মিল পাওয়া গেছে।"
-                    if language == "bn"
-                    else "Here are options from the catalog that match what you described."
+                base = (reply_draft or "").strip() or (
+                    "এইগুলো দেখেন তো।" if language == "bn" else "Take a look at these."
                 )
             return "ask", f"{base} {msg}".strip(), products, outfits
         return "ask", msg, [], []
 
     if has_cards:
+        # Showing results: drop leftover clarify pending so the next utterance isn't a
+        # forced subtype search that often returns empty and breaks trust.
+        if clarification is not None and clarification.slot != "pending_offer":
+            session.set_pending(None)
+            clarification = None
         if indep_partial:
             msg = indep_partial
         elif _should_use_outfit_partial_wording(session, outfits):
@@ -753,10 +774,13 @@ def finalize_recommend_response(
         elif products:
             msg = compose_search_message(session, reply_draft, products)
         else:
+            raw = (reply_draft or "").strip()
             msg = (
-                "ক্যাটালগ থেকে কিছু মিল পাওয়া গেছে।"
-                if language == "bn"
-                else "Here are options from the catalog that match what you described."
+                raw
+                if raw and not _draft_is_clarifying_ask(raw)
+                else (
+                    "এইগুলো দেখেন তো।" if language == "bn" else "Take a look at these."
+                )
             )
         return "search", msg, products, outfits
 
@@ -776,29 +800,69 @@ def finalize_recommend_response(
     return "chat", msg, [], []
 
 
+def _draft_is_clarifying_ask(draft: str) -> bool:
+    """True when draft asks the shopper to pick a subtype/pref instead of presenting results."""
+    text = (draft or "").strip()
+    if not text:
+        return False
+    low = text.lower()
+    if "?" in text or "？" in text:
+        return True
+    hints = (
+        "নাকি",
+        "কোন ",
+        "কী ",
+        "কি ",
+        "which ",
+        "what type",
+        "what kind",
+        "formal or",
+        "casual or",
+        "slim naki",
+        "slim or",
+        "prefer",
+    )
+    return any(h in low or h in text for h in hints)
+
+
 def compose_search_message(
     session: SessionState,
     reply_draft: Optional[str],
     products: list[dict[str, Any]],
 ) -> str:
-    if products:
-        draft = (reply_draft or "").strip()
-        # Do not keep a clarifying question when cards are being shown
-        if draft and "?" not in draft:
-            return draft
-        lang = session.scalar("language") or "en"
-        if lang == "bn":
-            return "ক্যাটালগ থেকে কিছু মিল পাওয়া গেছে।"
-        return "Here are options from the catalog that match what you described."
-    # Fact-only miss — recovery asks are owned solely by validated pending_offer.prompt
+    """Prefer the model's natural reply_draft; minimal fallback only if draft unusable."""
+    draft = (reply_draft or "").strip()
     lang = session.scalar("language") or "en"
+    if products:
+        # Never pair product cards with a subcategory/preference interrogative
+        if draft and not _draft_is_clarifying_ask(draft):
+            return draft
+        return "এইগুলো দেখেন তো।" if lang == "bn" else "Take a look at these."
+
+    # Empty results: keep a natural miss draft, but drop false "here are products" claims
+    if draft:
+        low = draft.lower()
+        false_show = any(
+            c in low
+            for c in (
+                "here are",
+                "here is",
+                "i found",
+                "i'll show",
+                "showing you",
+                "পেয়েছি",
+                "দেখালাম",
+            )
+        )
+        if not false_show:
+            return draft
     assumption = session.working_assumption
     if lang == "bn":
-        base = "ক্যাটালগে মানানসই পণ্য পাইনি।"
+        base = "এতে মিল পাইনি।"
         if assumption:
             base += f" ({assumption} ধরে খুঁজেছি।)"
         return base
-    base = "I couldn't find suitable pieces in the catalog for that request."
+    base = "I couldn't find a good match for that."
     if assumption:
         base += f" (Searched assuming {assumption}.)"
     return base
@@ -807,6 +871,7 @@ def compose_search_message(
 def compose_chat_message(reply_draft: Optional[str], language: str = "en") -> str:
     if reply_draft and reply_draft.strip():
         return reply_draft.strip()
+    # Empty draft only — keep minimal so TTS/UI aren't stuck silent
     if language == "bn":
-        return "হাই! কী পোশাক খুঁজছেন বলুন।"
-    return "Hi! Tell me what kind of clothes you're looking for."
+        return "আরেকটু বলুন তো।"
+    return "Tell me a bit more."

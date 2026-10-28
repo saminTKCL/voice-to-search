@@ -6,7 +6,8 @@ import numpy as np
 
 from backend import config
 from backend.engine.catalog import CatalogIndex
-from backend.engine.eligibility import Constraints, is_eligible
+from backend.engine.eligibility import Constraints
+from backend.engine.retrieve_index import candidate_rows, product_for_row, search_faiss_ip
 from backend.engine.visual_encoder import VisualEncoder, get_encoder
 
 
@@ -53,7 +54,7 @@ def retrieve_visual(
     top_k: int | None = None,
     encoder: VisualEncoder | None = None,
 ) -> list[ScoredProduct]:
-    """Visual similarity over the eligible pool only."""
+    """Visual similarity over the eligible pool only (category index + FAISS IP)."""
     if catalog.embeddings is None or not catalog.embedding_ids:
         raise RuntimeError("Visual index is not loaded. Run scripts/embed_images.py first.")
 
@@ -63,33 +64,19 @@ def retrieve_visual(
     )
     query_vec = encoder.encode_texts([visual_description])[0].astype(np.float32)
 
-    # Eligible-first: only score products that pass catalog hard constraints
-    eligible_indices: list[int] = []
-    for i, pid in enumerate(catalog.embedding_ids):
-        product = catalog.get(pid)
-        if product is None:
-            continue
-        ok, _ = is_eligible(product, constraints)
-        if ok:
-            eligible_indices.append(i)
-
-    if not eligible_indices:
+    rows = candidate_rows(catalog, constraints)
+    if rows.size == 0:
         return []
 
-    emb = catalog.embeddings[eligible_indices]
-    scores = emb @ query_vec
-    order = np.argsort(-scores)
+    hit_rows, scores = search_faiss_ip(catalog.embeddings, query_vec, rows, top_k)
 
     results: list[ScoredProduct] = []
-    for rank_i in order[:top_k]:
-        emb_i = eligible_indices[int(rank_i)]
-        pid = catalog.embedding_ids[emb_i]
-        product = catalog.get(pid)
+    for row, score in zip(hit_rows, scores):
+        product = product_for_row(catalog, int(row))
         if product is None:
             continue
-        score = float(scores[int(rank_i)])
         boost = _attribute_boost(product, visual_description)
-        results.append(ScoredProduct(product=product, score=score, attr_boost=boost))
+        results.append(ScoredProduct(product=product, score=float(score), attr_boost=boost))
 
     results.sort(key=lambda r: r.combined, reverse=True)
     return results

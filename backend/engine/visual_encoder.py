@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+from collections import OrderedDict
 from typing import Optional
 
 import numpy as np
@@ -10,6 +11,8 @@ from PIL import Image
 from backend import config
 
 logger = logging.getLogger(__name__)
+
+_TEXT_CACHE_MAX = 256
 
 
 class VisualEncoder:
@@ -28,6 +31,7 @@ class VisualEncoder:
         self._tokenizer = None
         self._kind: Optional[str] = None
         self.dim: Optional[int] = None
+        self._text_cache: OrderedDict[str, np.ndarray] = OrderedDict()
 
     def load(self) -> None:
         if self._model is not None:
@@ -105,13 +109,49 @@ class VisualEncoder:
             return feats.last_hidden_state.mean(dim=1)
         raise TypeError(f"Unsupported feature type: {type(feats)}")
 
+    def _cache_get(self, text: str) -> Optional[np.ndarray]:
+        hit = self._text_cache.get(text)
+        if hit is None:
+            return None
+        self._text_cache.move_to_end(text)
+        return hit
+
+    def _cache_put(self, text: str, vec: np.ndarray) -> None:
+        self._text_cache[text] = vec
+        self._text_cache.move_to_end(text)
+        while len(self._text_cache) > _TEXT_CACHE_MAX:
+            self._text_cache.popitem(last=False)
+
     @torch.inference_mode()
     def encode_texts(self, texts: list[str], batch_size: int = 32) -> np.ndarray:
         self.load()
         assert self._model is not None
+        if not texts:
+            return np.zeros((0, self.dim or 0), dtype=np.float32)
+
+        # Always return (n, dim). Cache stores 1-D vectors of length dim.
+        dim = int(self.dim or 0)
+        out = np.zeros((len(texts), max(dim, 1)), dtype=np.float32)
+        miss_idx: list[int] = []
+        miss_texts: list[str] = []
+        for i, t in enumerate(texts):
+            cached = self._cache_get(t)
+            if cached is not None:
+                vec = np.asarray(cached, dtype=np.float32).reshape(-1)
+                if dim <= 0:
+                    dim = int(vec.shape[0])
+                    out = np.zeros((len(texts), dim), dtype=np.float32)
+                out[i] = vec
+            else:
+                miss_idx.append(i)
+                miss_texts.append(t)
+
+        if not miss_texts:
+            return out if dim > 0 else np.zeros((len(texts), 0), dtype=np.float32)
+
         vectors: list[np.ndarray] = []
-        for i in range(0, len(texts), batch_size):
-            batch = texts[i : i + batch_size]
+        for i in range(0, len(miss_texts), batch_size):
+            batch = miss_texts[i : i + batch_size]
             if self._kind == "open_clip":
                 tokens = self._tokenizer(batch).to(self.device)
                 feats = self._model.encode_text(tokens)
@@ -127,7 +167,21 @@ class VisualEncoder:
                 feats = self._as_tensor(feats)
             feats = feats / feats.norm(dim=-1, keepdim=True)
             vectors.append(feats.detach().float().cpu().numpy())
-        return np.concatenate(vectors, axis=0) if vectors else np.zeros((0, self.dim or 0), dtype=np.float32)
+        encoded = np.concatenate(vectors, axis=0)
+        feat_dim = int(encoded.shape[1])
+        if self.dim != feat_dim:
+            self.dim = feat_dim
+        if out.shape[1] != feat_dim:
+            resized = np.zeros((len(texts), feat_dim), dtype=np.float32)
+            # copy any already-filled cache hits if widths matched prior dim
+            if out.shape[1] == feat_dim:
+                resized = out
+            out = resized
+        for j, idx in enumerate(miss_idx):
+            vec = encoded[j].astype(np.float32, copy=False).reshape(-1)
+            out[idx] = vec
+            self._cache_put(miss_texts[j], vec.copy())
+        return out
 
 
 _ENCODER: Optional[VisualEncoder] = None

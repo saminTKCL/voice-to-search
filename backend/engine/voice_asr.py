@@ -1,10 +1,11 @@
 from __future__ import annotations
 
+import io
 import json
 import logging
 import os
 import re
-import tempfile
+import time
 from pathlib import Path
 from typing import Any
 
@@ -15,9 +16,15 @@ logger = logging.getLogger(__name__)
 
 _BN_RE = re.compile(r"[\u0980-\u09FF]")
 
-ASR_MODEL = os.getenv("ASR_MODEL", "gpt-transcribe")
-ASR_NORMALIZE = os.getenv("ASR_NORMALIZE", "0").strip() in {"1", "true", "yes"}
+ASR_MODEL = os.getenv("ASR_MODEL", "").strip() or config.ASR_MODEL
+ASR_NORMALIZE = str(os.getenv("ASR_NORMALIZE", config.ASR_NORMALIZE)).strip().lower() in {
+    "1",
+    "true",
+    "yes",
+    "on",
+}
 
+# Keep fashion bias — quality for BD clothing terms; do not remove for speed.
 FASHION_PROMPT = (
     "Bangladesh fashion shopping voice note. "
     "May mix English, Bengali, and Banglish. "
@@ -39,30 +46,44 @@ def _language_from_text(text: str, whisper_language: str | None = None) -> str:
     return "en"
 
 
+def _audio_file_tuple(payload: bytes, filename: str | None) -> tuple[str, io.BytesIO, str]:
+    name = Path(filename or "speech.webm").name or "speech.webm"
+    if not Path(name).suffix:
+        name = f"{name}.webm"
+    suffix = Path(name).suffix.lower()
+    mime = {
+        ".webm": "audio/webm",
+        ".wav": "audio/wav",
+        ".mp3": "audio/mpeg",
+        ".m4a": "audio/mp4",
+        ".ogg": "audio/ogg",
+        ".mp4": "audio/mp4",
+    }.get(suffix, "application/octet-stream")
+    return (name, io.BytesIO(payload), mime)
+
+
 def transcribe_audio(payload: bytes, filename: str | None = None) -> dict[str, Any]:
-    suffix = Path(filename or "audio.webm").suffix or ".webm"
+    """Transcribe with fashion prompt; in-memory upload (no disk) — same ASR quality, less I/O."""
     client = get_client()
-    with tempfile.NamedTemporaryFile(suffix=suffix, delete=True) as tmp:
-        tmp.write(payload)
-        tmp.flush()
-        with open(tmp.name, "rb") as audio_f:
-            # gpt-transcribe supports json|text (not verbose_json)
-            kwargs: dict[str, Any] = {
-                "model": ASR_MODEL,
-                "file": audio_f,
-                "response_format": "json",
-                "prompt": FASHION_PROMPT,
-            }
-            try:
-                result = client.audio.transcriptions.create(**kwargs)
-            except Exception as exc:
-                logger.warning("gpt-transcribe with prompt failed (%s); retrying plain", exc)
-                audio_f.seek(0)
-                result = client.audio.transcriptions.create(
-                    model=ASR_MODEL,
-                    file=audio_f,
-                    response_format="json",
-                )
+    t0 = time.perf_counter()
+    name, buf, mime = _audio_file_tuple(payload, filename)
+
+    def _call(*, with_prompt: bool):
+        buf.seek(0)
+        kwargs: dict[str, Any] = {
+            "model": ASR_MODEL,
+            "file": (name, buf, mime),
+            "response_format": "json",
+        }
+        if with_prompt:
+            kwargs["prompt"] = FASHION_PROMPT
+        return client.audio.transcriptions.create(**kwargs)
+
+    try:
+        result = _call(with_prompt=True)
+    except Exception as exc:
+        logger.warning("ASR with prompt failed (%s); retrying plain once", exc)
+        result = _call(with_prompt=False)
 
     if isinstance(result, dict):
         transcript_raw = (result.get("text") or "").strip()
@@ -79,12 +100,22 @@ def transcribe_audio(payload: bytes, filename: str | None = None) -> dict[str, A
         if transcript_normalized:
             transcript = transcript_normalized
 
+    asr_ms = int((time.perf_counter() - t0) * 1000)
+    logger.info(
+        "asr_ms=%s model=%s bytes=%s chars=%s lang=%s",
+        asr_ms,
+        ASR_MODEL,
+        len(payload or b""),
+        len(transcript_raw or ""),
+        language,
+    )
     return {
         "transcript": transcript,
         "transcript_raw": transcript_raw,
         "transcript_normalized": transcript_normalized,
         "language": language,
         "asr_model": ASR_MODEL,
+        "asr_ms": asr_ms,
     }
 
 
@@ -111,8 +142,7 @@ def _conservative_normalize(raw: str, language: str) -> str | None:
             ],
             max_tokens=300,
             temperature=0,
-            # ASR repair is latency-sensitive; keep thinking off even if global default is on
-            reasoning_effort="none",
+            reasoning_effort="minimal",
         )
         text = (resp.choices[0].message.content or "").strip()
         if text.startswith("```"):
