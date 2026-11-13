@@ -50,13 +50,12 @@ def chat_complete(
         "messages": messages,
         **extra,
     }
-    # Pass effort whenever configured (including explicit "none" to disable thinking).
-    if effort:
+    # Only send reasoning_effort for models that support it (e.g. gpt-5-*).
+    # "none"/off must omit the field — gpt-4o-mini rejects unrecognized reasoning_effort.
+    if thinking:
         kwargs["reasoning_effort"] = effort
         kwargs["max_completion_tokens"] = token_budget
         # Temperature is rejected while the model is actually thinking.
-        if not thinking and temperature is not None:
-            kwargs["temperature"] = temperature
     else:
         kwargs["max_tokens"] = token_budget
         if temperature is not None:

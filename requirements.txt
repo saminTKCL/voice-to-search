@@ -17,3 +17,5 @@ pytest>=8.0
 tqdm>=4.66
 safetensors>=0.4
 timm>=1.0
+psycopg[binary]>=3.2
+pymssql>=2.3

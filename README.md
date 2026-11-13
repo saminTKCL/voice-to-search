@@ -21,31 +21,70 @@ python scripts/benchmark_encoders.py   # activates the better encoder as data/vi
 # 3) Optional: offline VLM attributes (resumable)
 python scripts/extract_visual_attributes.py --workers 4
 
-# 4) Run API + UI (HTTPS on public port 8444; certs in certs/)
+# 4) Build Next.js static UI into frontend/out
+./scripts/build_frontend.sh
+
+# 5) Run API + UI (HTTPS on public port 8444; certs in certs/)
 ./scripts/run_server.sh
 ```
 
-Open (self-signed cert — browser will warn once):
+### Docker (API + Next.js UI on :8444)
 
-- `https://160.25.184.100:8444/`
-- `https://192.168.1.219:8444/`
-- `https://localhost:8444/`
+Postgres embeddings + SQL Server VTO stay **external** (configured in `.env`).
+
+```bash
+cp -n .env.example .env   # set OPENAI_API_KEY + VTO / embed URLs
+./scripts/build_frontend.sh
+docker compose build
+docker compose up -d
+curl -sk https://127.0.0.1:8444/health
+```
+
+Volumes: `./data`, `./certs` (TLS), `./frontend/out` (UI), named caches for Hugging Face / Torch. Stop any host process already bound to `:8444` before `compose up`.
+
+Open (same as before — self-signed cert, accept once):
+
+- **https://160.25.184.100:8444/**
+- **https://192.168.1.219:8444/**
+- **https://localhost:8444/**
 
 Copy `.env.example` to `.env` and set `OPENAI_API_KEY`. One key powers GPT conversation, vision judging, Whisper ASR, and TTS. Defaults use `gpt-5-mini` with `OPENAI_REASONING_EFFORT=medium` (thinking on). Set the effort to `none` to disable.
 
-## API
+## API (product surface only)
 
-| Endpoint | Role |
+Two endpoints:
+
+### `GET /health`
+
+**Response**
+```json
+{ "status": "ok" }
+```
+
+### `POST /v1/voice/stream`
+
+Speak → hear → matched product ids. Multipart form:
+
+| Field | Required |
 |---|---|
-| `POST /v1/recommend` | Conversational recommend (`recommendation_id`, `session_token` on create) |
-| `POST /v1/recommendations/{id}/impressions` | Mark returned products as displayed |
-| `POST /v1/feedback` | Product/outfit/pairwise feedback (idempotent; optional session refine) |
-| `GET /v1/feedback/summary` | Admin aggregates (`X-Admin-Token`; fail-closed if unset) |
-| `POST /v1/transcribe` | Whisper-1 ASR |
-| `POST /v1/speak` | OpenAI TTS |
-| `POST /v1/voice` | Transcribe + recommend |
-| `GET /v1/images/{id}` | Cached product photo |
-| `GET /health` | Index readiness |
+| `file` | yes (audio) |
+| `session_id` | no on first turn; yes after |
+
+**Response** NDJSON (`application/x-ndjson`):
+
+```json
+{"type":"companion","payload":{"session_id":"...","speech_mp3_base64":"..."}}
+{"type":"final","payload":{"session_id":"...","product_ids":["..."],"speech_mp3_base64":"..."}}
+{"type":"error","payload":{"message":"..."}}
+```
+
+- `product_ids` is `[]` while clarifying / chatting
+- `speech_mp3_base64` is optional on companion (often only on final during search)
+- No cards, groups, transcripts, or extra fields
+
+**Errors:** `400` bad/empty audio · `409` session busy · `429` capacity full (`Retry-After: 1`)
+
+**Concurrency:** `UVICORN_WORKERS` (default 4), `MAX_IN_FLIGHT_VOICE` (default 120). Same `session_id` turns are serialized.
 
 ## Conversational clarification & shopping goals
 
@@ -121,4 +160,4 @@ python scripts/activate_index.py aarong_stage_a --gates-file eval/paired_index/g
 - `data/indexes/{baseline,aarong_stage_a,active}` — versioned catalog + SigLIP2 embeddings
 - `data/image-cache/` — product JPEGs
 - `data/visual-index/` — legacy embeddings + intelligence.jsonl
-- `frontend/` — ChatGPT-inspired visual chat UI
+- `frontend/` — Next.js voice UI (Realtime WebRTC → recommend products)

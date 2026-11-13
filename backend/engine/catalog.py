@@ -12,18 +12,26 @@ import numpy as np
 from backend import config
 from backend.engine.category_resolver import build_category_index
 from backend.engine.category_validation import resolve_age_from_audience
-from backend.engine.index_snapshot import SnapshotPaths, resolve_active_snapshot_name, snapshot_paths_for_active
 
 
 _CHILD_RE = re.compile(
     r"(?i)\b(?:kids?|kid'?s|boys?|boy'?s|girls?|girl'?s|children|child|"
     r"toddler|infant|baby|babies)\b|"
+    r"(?:শিশু|বাচ্চা|বাচ্চাদের|ছেলেদের|মেয়েদের|কিশোর)|"
     r"\(\s*\d+\s*[-–]\s*\d+\s*(?:years?|yrs?|y)\s*\)|"
     r"\b\d+\s*[-–]\s*\d+\s*(?:years?|yrs?)\b"
 )
 _ACCESSORY_RE = re.compile(
     r"(?i)\b(?:mask|wallet|belt|bag|purse|watch|sunglass|cap|hat|sock|"
     r"undergarment|bra|panty|boxer|brief)\b"
+)
+# Social / poll / engagement scrapes mislabeled as apparel (e.g. Jules forum posts).
+_NON_SHOPPABLE_TITLE_RE = re.compile(
+    r"(?i)"
+    r"^(?:bonjour|salut|hello|hi|hey)\b|"
+    r"\b(?:petite question|plut[oô]t|vous [eê]tes|qui (?:pr[eé]f[eè]re|aime)|"
+    r"what do you (?:think|prefer)|tap to|swipe|vote below|link in bio)\b|"
+    r"[?¿]"
 )
 _PRICE_RE = re.compile(r"[^\d.]")
 
@@ -55,6 +63,19 @@ def is_accessory(title: str, category: str = "") -> bool:
     return bool(_ACCESSORY_RE.search(f"{title} {category}"))
 
 
+def is_shoppable_listing(title: str) -> bool:
+    """
+    False for non-product titles (questions, social polls, greetings) that
+    leak into apparel categories from scraped feeds.
+    """
+    t = (title or "").strip()
+    if len(t) < 3:
+        return False
+    if _NON_SHOPPABLE_TITLE_RE.search(t):
+        return False
+    return True
+
+
 @dataclass
 class Product:
     product_id: str
@@ -81,54 +102,17 @@ class Product:
     def primary_image_url(self) -> str:
         return self.image_urls[0] if self.image_urls else ""
 
-    def local_image_path(self) -> Optional[Path]:
-        path = config.IMAGE_CACHE_DIR / f"{self.product_id}.jpg"
-        if path.exists():
-            return path
-        for ext in (".jpeg", ".png", ".webp"):
-            alt = config.IMAGE_CACHE_DIR / f"{self.product_id}{ext}"
-            if alt.exists():
-                return alt
-        return None
-
-    def to_card(self, image_base: str = "/v1/images") -> dict[str, Any]:
-        local = self.local_image_path()
+    def to_card(self) -> dict[str, Any]:
         return {
             "productId": self.product_id,
             "title": self.title,
             "brandName": self.brand_name,
             "category": self.category,
-            "price": self.price_raw,
+            "price": self.price_raw if self.price_raw else (str(int(self.price)) if self.price is not None else ""),
             "currency": self.currency or "BDT",
-            "imageUrl": f"{image_base}/{self.product_id}" if local else self.primary_image_url,
+            "imageUrl": self.primary_image_url,
             "url": self.url,
-            "localImagePath": str(local) if local else None,
         }
-
-
-def resolve_index_paths(
-    *,
-    snapshot_name: str | None = None,
-    catalog_path: Path | None = None,
-    embeddings_path: Path | None = None,
-    manifest_path: Path | None = None,
-) -> tuple[Path, Path, Path, str | None]:
-    """Resolve catalog/embeddings/manifest from snapshot override, active link, or legacy paths."""
-    name = (snapshot_name or config.INDEX_SNAPSHOT or "").strip() or None
-    if name:
-        paths = SnapshotPaths.for_name(name)
-        return paths.catalog, paths.embeddings, paths.manifest, name
-
-    active = snapshot_paths_for_active()
-    if active is not None:
-        return active.catalog, active.embeddings, active.manifest, resolve_active_snapshot_name()
-
-    return (
-        catalog_path or config.CATALOG_PATH,
-        embeddings_path or config.EMBEDDINGS_PATH,
-        manifest_path or config.MANIFEST_PATH,
-        None,
-    )
 
 
 @dataclass
@@ -141,133 +125,149 @@ class CatalogIndex:
     intelligence_count: int
     category_index: dict[str, str] = field(default_factory=dict)
     categories: list[str] = field(default_factory=list)
-    # Row indexes into embeddings (int32). Built at load for fast retrieve.
     by_category: dict[str, np.ndarray] = field(default_factory=dict)
     by_age: dict[str, np.ndarray] = field(default_factory=dict)
     all_embedding_rows: Optional[np.ndarray] = None
+    backend: str = "vto"
+    category_id_by_name: dict[str, str] = field(default_factory=dict)
+    category_name_by_id: dict[str, str] = field(default_factory=dict)
+    product_count_hint: int = 0
+    visual_index_ready: bool = False
 
     def __len__(self) -> int:
+        if self.backend == "vto" and self.product_count_hint:
+            return int(self.product_count_hint)
         return len(self.products)
 
     def get(self, product_id: str) -> Optional[Product]:
         return self.by_id.get(product_id)
 
-
-def _load_intelligence(path: Path) -> dict[str, dict[str, Any]]:
-    if not path.exists():
-        return {}
-    out: dict[str, dict[str, Any]] = {}
-    with path.open(encoding="utf-8") as f:
-        for line in f:
-            line = line.strip()
-            if not line:
+    def remember_products(self, products: list[Product]) -> None:
+        """Cache hydrated VTO products in a bounded working set."""
+        for p in products:
+            if not p.product_id:
                 continue
-            row = json.loads(line)
-            pid = row.get("productId") or row.get("product_id")
-            if pid:
-                out[pid] = row
-    return out
+            self.by_id[p.product_id] = p
+            self.products.append(p)
+        if len(self.products) > 5000:
+            self.products = self.products[-2500:]
+
+
+def _add_category_aliases(index: dict[str, str]) -> None:
+    """Point common orthography / BD local terms at an existing catalog category key only."""
+    from backend.engine.category_resolver import normalize_category_key
+
+    alias_to_target = {
+        "tee": "tshirt",
+        "tees": "tshirt",
+        "tshirts": "tshirt",
+        "tshir": "tshirt",
+        "genji": "tshirt",
+        "গেনজি": "tshirt",
+        "ganji": "tshirt",
+        "sharee": "saree",
+        "shari": "saree",
+        "শাড়ি": "saree",
+        "শাড়ি": "saree",
+        "punjabi": "panjabi",
+        "পাঞ্জাবি": "panjabi",
+        "kamij": "kameez",
+        "kameez": "kameez",
+    }
+    for alias, target in alias_to_target.items():
+        alias_key = normalize_category_key(alias)
+        if target in index and alias_key and alias_key not in index:
+            index[alias_key] = index[target]
+
+
+def load_catalog_vto() -> CatalogIndex:
+    """Lightweight catalog backed by VTO SQL Server categories + Postgres ANN."""
+    from backend.engine import vto_embed, vto_products
+
+    cats = vto_products.list_categories()
+    categories = [c["name"] for c in cats]
+    category_id_by_name = {c["name"]: c["id"] for c in cats}
+    category_name_by_id = {c["id"]: c["name"] for c in cats}
+    for c in cats:
+        category_id_by_name.setdefault(c["name"].casefold(), c["id"])
+
+    category_index = build_category_index(categories)
+    _add_category_aliases(category_index)
+
+    embed_meta = vto_embed.ping_embed_db()
+    vto_meta = vto_products.ping_vto_db()
+
+    return CatalogIndex(
+        products=[],
+        by_id={},
+        embeddings=None,
+        embedding_ids=[],
+        encoder_name="fashion_siglip",
+        intelligence_count=0,
+        category_index=category_index,
+        categories=categories,
+        backend="vto",
+        category_id_by_name=category_id_by_name,
+        category_name_by_id=category_name_by_id,
+        product_count_hint=int(vto_meta.get("active_products") or embed_meta.get("products") or 0),
+        visual_index_ready=bool(embed_meta.get("ok")),
+    )
 
 
 def load_catalog(
     catalog_path: Path | None = None,
-    intelligence_path: Path | None = None,
     embeddings_path: Path | None = None,
     manifest_path: Path | None = None,
-    snapshot_name: str | None = None,
 ) -> CatalogIndex:
-    explicit = (
-        catalog_path is not None
-        or embeddings_path is not None
-        or manifest_path is not None
-    )
-    use_snapshot = bool(snapshot_name or config.INDEX_SNAPSHOT) or (
-        not explicit and snapshot_paths_for_active() is not None
-    )
-    if use_snapshot:
-        resolved_catalog, resolved_emb, resolved_manifest, _snap = resolve_index_paths(
-            snapshot_name=snapshot_name,
-        )
-    else:
-        resolved_catalog = catalog_path or config.CATALOG_PATH
-        resolved_emb = embeddings_path or config.EMBEDDINGS_PATH
-        resolved_manifest = manifest_path or config.MANIFEST_PATH
-
-    intelligence_path = intelligence_path or config.INTELLIGENCE_PATH
-
-    intel = _load_intelligence(intelligence_path)
+    """Load a small JSONL catalog (used for unit testing)."""
+    resolved_catalog = catalog_path or config.CATALOG_PATH
     products: list[Product] = []
     by_id: dict[str, Product] = {}
 
-    with resolved_catalog.open(encoding="utf-8") as f:
-        for line in f:
-            line = line.strip()
-            if not line:
-                continue
-            row = json.loads(line)
-            pid = row["productId"]
-            title = html.unescape(row.get("title") or "")
-            category = html.unescape(row.get("category") or "")
-            audience = str(row.get("audience") or "")
-            gender = str(row.get("gender") or "")
-            source_product_type = str(row.get("sourceProductType") or "")
-            category_validated = bool(row.get("categoryValidated", True))
-            # Unvalidated categories do not enter searchable vocabulary
-            if category_validated is False:
-                category = ""
-            info = intel.get(pid, {})
-            age = resolve_age_from_audience(
-                audience=audience or None,
-                title=title,
-                category=category or source_product_type,
-                title_age_signal=age_signal,
-            )
-            product = Product(
-                product_id=pid,
-                title=title,
-                brand_name=html.unescape(row.get("brandName") or ""),
-                category=category,
-                price_raw=str(row.get("price") or ""),
-                price=parse_price(row.get("price")),
-                currency=row.get("currency") or "BDT",
-                image_urls=list(row.get("imageUrls") or ([] if not row.get("imageUrl") else [row["imageUrl"]])),
-                url=row.get("url") or "",
-                age=age,
-                accessory=is_accessory(title, category or source_product_type),
-                visual_description=info.get("visual_description") or "",
-                visual_attributes=dict(info.get("visual_attributes") or {}),
-                confidence={k: float(v) for k, v in (info.get("confidence") or {}).items()},
-                audience=audience,
-                gender=gender,
-                source_product_type=source_product_type,
-                category_validated=category_validated,
-            )
-            products.append(product)
-            by_id[pid] = product
+    if resolved_catalog and resolved_catalog.exists():
+        with resolved_catalog.open(encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if not line:
+                    continue
+                row = json.loads(line)
+                pid = row["productId"]
+                title = html.unescape(row.get("title") or "")
+                category = html.unescape(row.get("category") or "")
+                audience = str(row.get("audience") or "")
+                gender = str(row.get("gender") or "")
+                source_product_type = str(row.get("sourceProductType") or "")
+                category_validated = bool(row.get("categoryValidated", True))
+                if category_validated is False:
+                    category = ""
+                age = resolve_age_from_audience(
+                    audience=audience or None,
+                    title=title,
+                    category=category or source_product_type,
+                    title_age_signal=age_signal,
+                )
+                product = Product(
+                    product_id=pid,
+                    title=title,
+                    brand_name=html.unescape(row.get("brandName") or ""),
+                    category=category,
+                    price_raw=str(row.get("price") or ""),
+                    price=parse_price(row.get("price")),
+                    currency=row.get("currency") or "BDT",
+                    image_urls=list(
+                        row.get("imageUrls") or ([] if not row.get("imageUrl") else [row["imageUrl"]])
+                    ),
+                    url=row.get("url") or "",
+                    age=age,
+                    accessory=is_accessory(title, category or source_product_type),
+                    audience=audience,
+                    gender=gender,
+                    source_product_type=source_product_type,
+                    category_validated=category_validated,
+                )
+                products.append(product)
+                by_id[pid] = product
 
-    embeddings = None
-    embedding_ids: list[str] = []
-    encoder_name = config.VISUAL_ENCODER
-    if resolved_emb.exists() and resolved_manifest.exists():
-        manifest = json.loads(resolved_manifest.read_text(encoding="utf-8"))
-        embedding_ids = list(manifest.get("product_ids") or [])
-        encoder_name = manifest.get("encoder") or encoder_name
-        embeddings = np.load(resolved_emb)
-        if embeddings.ndim != 2 or embeddings.shape[0] != len(embedding_ids):
-            raise ValueError(
-                f"Embedding shape {embeddings.shape} does not match "
-                f"{len(embedding_ids)} product ids in manifest"
-            )
-        embeddings = np.ascontiguousarray(embeddings, dtype=np.float32)
-        # L2-normalize once so FAISS IndexFlatIP ≡ cosine / current NumPy path
-        norms = np.linalg.norm(embeddings, axis=1, keepdims=True)
-        norms = np.maximum(norms, 1e-12)
-        embeddings = embeddings / norms
-        id_to_row = {pid: i for i, pid in enumerate(embedding_ids)}
-        for product in products:
-            product.embedding_index = id_to_row.get(product.product_id, -1)
-
-    # Searchable vocabulary: validated non-empty categories only
     categories = sorted(
         {
             p.category
@@ -276,71 +276,16 @@ def load_catalog(
         }
     )
     category_index = build_category_index(categories)
-    # Catalog-vocabulary aliases (same category identity, not slang maps)
     _add_category_aliases(category_index)
-
-    by_category, by_age, all_rows = _build_embedding_row_indexes(products, embeddings)
 
     return CatalogIndex(
         products=products,
         by_id=by_id,
-        embeddings=embeddings,
-        embedding_ids=embedding_ids,
-        encoder_name=encoder_name,
-        intelligence_count=len(intel),
+        embeddings=None,
+        embedding_ids=[],
+        encoder_name=config.VISUAL_ENCODER,
+        intelligence_count=0,
         category_index=category_index,
         categories=categories,
-        by_category=by_category,
-        by_age=by_age,
-        all_embedding_rows=all_rows,
+        backend="local",
     )
-
-
-def _build_embedding_row_indexes(
-    products: list[Product],
-    embeddings: Optional[np.ndarray],
-) -> tuple[dict[str, np.ndarray], dict[str, np.ndarray], Optional[np.ndarray]]:
-    """Map category / age → embedding row indexes for eligible-first retrieve."""
-    if embeddings is None:
-        return {}, {}, None
-
-    cat_lists: dict[str, list[int]] = {}
-    child_rows: list[int] = []
-    non_child_rows: list[int] = []
-    all_rows: list[int] = []
-
-    for product in products:
-        row = product.embedding_index
-        if row is None or row < 0:
-            continue
-        all_rows.append(int(row))
-        cat = (product.category or "").strip()
-        if cat:
-            cat_lists.setdefault(cat, []).append(int(row))
-        if product.age == "child":
-            child_rows.append(int(row))
-        else:
-            non_child_rows.append(int(row))
-
-    by_category = {
-        k: np.asarray(sorted(set(v)), dtype=np.int32) for k, v in cat_lists.items()
-    }
-    by_age = {
-        "child": np.asarray(sorted(set(child_rows)), dtype=np.int32),
-        "non_child": np.asarray(sorted(set(non_child_rows)), dtype=np.int32),
-    }
-    all_arr = np.asarray(sorted(set(all_rows)), dtype=np.int32) if all_rows else np.zeros(0, dtype=np.int32)
-    return by_category, by_age, all_arr
-
-
-def _add_category_aliases(index: dict[str, str]) -> None:
-    """Point common orthography at an existing catalog category key only."""
-    alias_to_target = {
-        "tee": "tshirt",
-        "tees": "tshirt",
-        "tshirts": "tshirt",
-        "tshir": "tshirt",
-    }
-    for alias, target in alias_to_target.items():
-        if target in index and alias not in index:
-            index[alias] = index[target]

@@ -1,75 +1,114 @@
 from __future__ import annotations
 
-import json
+import asyncio
 import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import Any, Optional
 
-from fastapi import FastAPI, File, Form, Header, HTTPException, UploadFile
+from fastapi import Body, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, Response, StreamingResponse
+from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from backend import config
-from backend.engine import feedback_store
-from backend.engine.catalog import load_catalog
-from backend.engine.feedback_service import FeedbackError, record_impressions, submit_feedback
-from backend.engine.pipeline import RecommendationService
-from backend.engine.session import SessionStore
-from backend.engine.voice_asr import transcribe_audio
-from backend.engine import voice_tts
-from backend.engine.voice_tts import synthesize_speech
+from backend.engine.catalog import CatalogIndex, load_catalog_vto
+from backend.engine.recommend_inflight import recommend_slot
+from backend.engine.simple_recommend import (
+    create_realtime_session,
+    recommend_from_conversation,
+)
+from backend.engine.visual_encoder import VisualEncoder, get_encoder
 from backend.schemas import (
-    FeedbackRequest,
-    FeedbackResponse,
+    ConversationRecommendRequest,
+    ConversationRecommendResponse,
     HealthResponse,
-    ImpressionRequest,
-    ImpressionResponse,
-    RecommendRequest,
-    RecommendResponse,
-    SpeakRequest,
-    TranscribeResponse,
+    RealtimeSessionRequest,
+    RealtimeSessionResponse,
 )
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("fitting_room")
 
 ROOT = Path(__file__).resolve().parents[1]
-FRONTEND = ROOT / "frontend"
+# Next.js `output: "export"` build (./scripts/build_frontend.sh → frontend/out)
+FRONTEND_OUT = ROOT / "frontend" / "out"
 
-_catalog = None
-_service: RecommendationService | None = None
-_sessions = SessionStore()
+_catalog: CatalogIndex | None = None
+_encoder: VisualEncoder | None = None
+
+OPENAPI_TAGS = [
+    {
+        "name": "health",
+        "description": "Service readiness",
+    },
+    {
+        "name": "realtime",
+        "description": "OpenAI Realtime WebRTC session helpers",
+    },
+    {
+        "name": "recommend",
+        "description": "Conversation → product recommendations",
+    },
+]
+
+
+def _get_catalog() -> CatalogIndex:
+    if _catalog is None:
+        raise HTTPException(503, "Service not ready")
+    return _catalog
+
+
+def _get_encoder() -> VisualEncoder:
+    global _encoder
+    if _encoder is None:
+        cat = _get_catalog()
+        key = cat.encoder_name if cat.encoder_name in config.ENCODER_MODELS else config.VISUAL_ENCODER
+        _encoder = get_encoder(key)
+    return _encoder
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    global _catalog, _service
-    from backend.engine.index_snapshot import resolve_active_snapshot_name
+    global _catalog, _encoder
 
-    snap = resolve_active_snapshot_name()
+    config.require_vto_config()
     logger.info(
-        "Loading catalog (snapshot=%s catalog=%s)",
-        snap or "legacy",
-        config.CATALOG_PATH if not snap else f"data/indexes/{snap}/catalog.jsonl",
+        "Loading live VTO catalog (Postgres embeddings + SQL Server products, read-only)"
     )
-    _catalog = load_catalog()
-    _service = RecommendationService(_catalog, _sessions)
-    feedback_store.init_db()
-    ready = _catalog.embeddings is not None
+    _catalog = load_catalog_vto()
+    try:
+        _get_encoder().warm()
+    except Exception as exc:  # noqa: BLE001 — warm is best-effort; search still works cold
+        logger.warning("Visual encoder warm failed (first search may be slow): %s", exc)
+    ready = bool(getattr(_catalog, "visual_index_ready", False))
     logger.info(
-        "Catalog=%s intelligence=%s visual_index=%s encoder=%s snapshot=%s feedback_db=%s",
+        "Catalog=%s categories=%s visual_index=%s encoder=%s backend=vto embed_model=%s uvicorn_workers=%s frontend_out=%s",
         len(_catalog),
-        _catalog.intelligence_count,
+        len(_catalog.categories),
         ready,
         _catalog.encoder_name,
-        snap or "legacy",
-        config.FEEDBACK_DB_PATH,
+        config.EMBED_MODEL_ID,
+        config.UVICORN_WORKERS,
+        FRONTEND_OUT.exists(),
     )
     yield
 
 
-app = FastAPI(title="Fitting Room 2.0", version="2.0.0", lifespan=lifespan)
+app = FastAPI(
+    title="Fitting Room 2.0",
+    version="2.0.0",
+    description=(
+        "Voice shopping API: mint a Realtime ephemeral key, talk in the browser, "
+        "then `POST /v1/recommend/from-conversation` for product id matches.\n\n"
+        "Swagger UI: `/docs` · ReDoc: `/redoc` · OpenAPI JSON: `/openapi.json`"
+    ),
+    lifespan=lifespan,
+    openapi_tags=OPENAPI_TAGS,
+    docs_url="/docs",
+    redoc_url="/redoc",
+    openapi_url="/openapi.json",
+)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -79,163 +118,141 @@ app.add_middleware(
 )
 
 
-def _svc() -> RecommendationService:
-    if _service is None:
-        raise HTTPException(503, "Service not ready")
-    return _service
-
-
-@app.get("/health", response_model=HealthResponse)
+@app.get(
+    "/health",
+    response_model=HealthResponse,
+    tags=["health"],
+    summary="Health",
+)
 def health() -> HealthResponse:
+    """Service readiness."""
     cat = _catalog
-    return HealthResponse(
-        status="ok" if cat is not None else "starting",
-        catalog_size=len(cat) if cat else 0,
-        visual_index_ready=bool(cat and cat.embeddings is not None),
-        encoder=(cat.encoder_name if cat else config.VISUAL_ENCODER),
-        details={
-            "intelligence_count": cat.intelligence_count if cat else 0,
-            "embedding_rows": len(cat.embedding_ids) if cat else 0,
-        },
+    ready = bool(
+        cat
+        and (
+            getattr(cat, "visual_index_ready", False)
+            or cat.embeddings is not None
+        )
     )
+    return HealthResponse(status="ok" if ready else "starting")
 
-
-@app.post("/v1/recommend", response_model=RecommendResponse)
-def recommend(body: RecommendRequest) -> RecommendResponse:
-    if not body.message or not body.message.strip():
-        raise HTTPException(400, "message is required")
-    result = _svc().recommend(body.message.strip(), body.session_id)
-    return RecommendResponse(**result)
-
-
-@app.post("/v1/recommend/stream")
-def recommend_stream(body: RecommendRequest) -> StreamingResponse:
-    """
-    NDJSON progressive recommend:
-      {"type":"companion","payload":{message,session_id,searching,...}}
-      {"type":"final","payload":{...RecommendResponse fields...}}
-    """
-    if not body.message or not body.message.strip():
-        raise HTTPException(400, "message is required")
-    message = body.message.strip()
-    session_id = body.session_id
-
-    def _gen():
-        try:
-            for event in _svc().recommend_events(message, session_id):
-                yield json.dumps(event, ensure_ascii=False) + "\n"
-        except Exception as exc:  # noqa: BLE001
-            logger.exception("recommend stream failed")
-            yield json.dumps({"type": "error", "payload": {"message": str(exc)}}) + "\n"
-
-    return StreamingResponse(
-        _gen(),
-        media_type="application/x-ndjson",
-        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
-    )
-
-
-@app.post("/v1/transcribe", response_model=TranscribeResponse)
-async def transcribe(file: UploadFile = File(...)) -> TranscribeResponse:
-    payload = await file.read()
-    if not payload:
-        raise HTTPException(400, "empty audio")
-    result = transcribe_audio(payload, file.filename)
-    return TranscribeResponse(**result)
-
-
-@app.post("/v1/speak")
-async def speak(body: SpeakRequest) -> Response:
-    if not body.text.strip():
-        raise HTTPException(400, "text is required")
-    audio = synthesize_speech(body.text.strip(), model=body.model)
-    headers = {}
-    if voice_tts.last_tts_ms is not None:
-        headers["X-TTS-Ms"] = str(voice_tts.last_tts_ms)
-    return Response(content=audio, media_type="audio/mpeg", headers=headers)
-
-
-@app.post("/v1/voice", response_model=RecommendResponse)
-async def voice(
-    file: UploadFile = File(...),
-    session_id: str | None = Form(default=None),
-) -> RecommendResponse:
-    payload = await file.read()
-    if not payload:
-        raise HTTPException(400, "empty audio")
-    tr = transcribe_audio(payload, file.filename)
-    if not tr["transcript"]:
-        raise HTTPException(400, "could not transcribe audio")
-    result = _svc().recommend(tr["transcript"], session_id)
-    # Surface ASR for voice-only UI (RecommendResponse allows extras)
-    result["transcript"] = tr.get("transcript")
-    result["transcript_raw"] = tr.get("transcript_raw") or tr.get("transcript")
-    result["transcript_normalized"] = tr.get("transcript_normalized")
-    result["asr_language"] = tr.get("language")
-    result["asr_model"] = tr.get("asr_model")
-    result["asr_ms"] = tr.get("asr_ms")
-    return RecommendResponse(**result)
 
 
 @app.post(
-    "/v1/recommendations/{recommendation_id}/impressions",
-    response_model=ImpressionResponse,
+    "/v1/realtime/session",
+    response_model=RealtimeSessionResponse,
+    tags=["realtime"],
+    summary="Mint Realtime session",
+    responses={502: {"description": "OpenAI client_secrets failed"}},
 )
-def impressions(recommendation_id: str, body: ImpressionRequest) -> ImpressionResponse:
+async def realtime_session(
+    req: Optional[RealtimeSessionRequest] = Body(default=None),
+) -> dict[str, Any]:
+    """Mint an ephemeral OpenAI Realtime client secret (`ek_…`) for browser WebRTC.
+
+    Client should use `value` or `client_secret.value`, then POST SDP to
+    `https://api.openai.com/v1/realtime/calls` with `Authorization: Bearer ek_...`.
+    """
+    voice = req.voice if req else None
+    model = req.model if req else None
     try:
-        result = record_impressions(
-            _sessions,
-            recommendation_id=recommendation_id,
-            session_id=body.session_id,
-            session_token=body.session_token,
-            product_ids=body.product_ids,
-            outfit_ids=body.outfit_ids,
+        return await asyncio.to_thread(
+            create_realtime_session,
+            voice=voice,
+            model=model,
         )
-    except FeedbackError as exc:
-        raise HTTPException(exc.status, exc.detail) from exc
-    return ImpressionResponse(**result)
+    except Exception as exc:  # noqa: BLE001
+        logger.exception("realtime session creation failed")
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
 
 
-@app.post("/v1/feedback", response_model=FeedbackResponse)
-def feedback(body: FeedbackRequest) -> FeedbackResponse:
-    try:
-        result = submit_feedback(_sessions, _svc(), body.model_dump())
-    except FeedbackError as exc:
-        raise HTTPException(exc.status, exc.detail) from exc
-    return FeedbackResponse(**result)
+@app.post(
+    "/v1/recommend/from-conversation",
+    response_model=ConversationRecommendResponse,
+    tags=["recommend"],
+    summary="Recommend from conversation",
+    responses={
+        429: {
+            "description": "Recommend capacity full — retry after Retry-After seconds",
+            "headers": {
+                "Retry-After": {
+                    "description": "Seconds to wait before retrying",
+                    "schema": {"type": "integer"},
+                }
+            },
+        },
+        503: {"description": "Catalog not ready"},
+        500: {"description": "Recommend pipeline failed"},
+    },
+)
+async def recommend_from_conversation_route(
+    req: ConversationRecommendRequest,
+) -> ConversationRecommendResponse:
+    """LLM-filter the conversation, then FashionSigLIP + VTO visual retrieval.
+
+    Provide at least one of `messages` or `conversation_text`.
+    Host admits at most `MAX_IN_FLIGHT_RECOMMEND` concurrent calls (cross-worker);
+    excess requests receive `429` with `Retry-After`.
+    """
+    cat = _get_catalog()
+    enc = _get_encoder()
+    with recommend_slot() as lease_id:
+        if lease_id is None:
+            raise HTTPException(
+                status_code=429,
+                detail="Recommend capacity full; retry shortly",
+                headers={"Retry-After": "2"},
+            )
+        try:
+            result = await asyncio.to_thread(
+                recommend_from_conversation,
+                cat,
+                messages=req.messages,
+                conversation_text=req.conversation_text,
+                encoder=enc,
+            )
+            return ConversationRecommendResponse(**result)
+        except Exception as exc:  # noqa: BLE001
+            logger.exception("recommend_from_conversation failed")
+            raise HTTPException(status_code=500, detail=str(exc)) from exc
 
 
-@app.get("/v1/feedback/summary")
-def feedback_summary(x_admin_token: str | None = Header(default=None)) -> dict:
-    expected = (config.FEEDBACK_ADMIN_TOKEN or "").strip()
-    if not expected:
-        raise HTTPException(403, "admin feedback summary disabled")
-    if not x_admin_token or x_admin_token != expected:
-        raise HTTPException(403, "invalid admin token")
-    return feedback_store.summary_aggregates()
-
-
-@app.get("/v1/images/{product_id}")
-def product_image(product_id: str) -> FileResponse:
-    cat = _catalog
-    if cat is None:
-        raise HTTPException(503, "not ready")
-    product = cat.get(product_id)
-    if product is None:
-        raise HTTPException(404, "unknown product")
-    path = product.local_image_path()
-    if path is None:
-        raise HTTPException(404, "image not cached")
-    return FileResponse(path)
-
-
-@app.get("/")
+@app.get("/", include_in_schema=False)
 def index() -> FileResponse:
-    page = FRONTEND / "index.html"
+    page = FRONTEND_OUT / "index.html"
     if not page.exists():
-        raise HTTPException(404, "frontend missing")
+        raise HTTPException(
+            status_code=404,
+            detail="frontend/out missing — run ./scripts/build_frontend.sh",
+        )
     return FileResponse(page)
 
 
-if FRONTEND.exists():
-    app.mount("/static", StaticFiles(directory=FRONTEND), name="static")
+@app.get("/{asset_path:path}", include_in_schema=False)
+def frontend_asset(asset_path: str) -> FileResponse:
+    """Serve Next export files (favicon, etc.). `/_next` is mounted below when present."""
+    if asset_path.startswith("v1/") or asset_path in {
+        "health",
+        "docs",
+        "openapi.json",
+        "redoc",
+    }:
+        raise HTTPException(status_code=404, detail="Not found")
+    if not FRONTEND_OUT.exists():
+        raise HTTPException(status_code=404, detail="frontend/out missing")
+    candidate = (FRONTEND_OUT / asset_path).resolve()
+    try:
+        candidate.relative_to(FRONTEND_OUT.resolve())
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail="Not found") from exc
+    if candidate.is_file():
+        return FileResponse(candidate)
+    raise HTTPException(status_code=404, detail="Not found")
+
+
+if (FRONTEND_OUT / "_next").exists():
+    app.mount(
+        "/_next",
+        StaticFiles(directory=FRONTEND_OUT / "_next"),
+        name="next_static",
+    )

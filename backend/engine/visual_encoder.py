@@ -122,6 +122,17 @@ class VisualEncoder:
         while len(self._text_cache) > _TEXT_CACHE_MAX:
             self._text_cache.popitem(last=False)
 
+    def warm(self, probe_text: str = "men's formal panjabi kurta apparel") -> None:
+        """Load weights and run one text encode so first shopper search isn't cold."""
+        self.load()
+        self.encode_texts([probe_text])
+        logger.info(
+            "Visual encoder warmed encoder=%s device=%s dim=%s",
+            self.encoder_key,
+            self.device,
+            self.dim,
+        )
+
     @torch.inference_mode()
     def encode_texts(self, texts: list[str], batch_size: int = 32) -> np.ndarray:
         self.load()

@@ -1,4 +1,4 @@
-from backend.engine.catalog import Product, age_signal, parse_price
+from backend.engine.catalog import Product, age_signal, is_shoppable_listing, parse_price
 from backend.engine.eligibility import Constraints, is_eligible
 
 
@@ -50,3 +50,15 @@ def test_accessory_blocked():
     mask = _product(title="Cotton Face Mask", category="Accessories", accessory=True)
     ok, reason = is_eligible(mask, Constraints(require_apparel=True))
     assert not ok and reason == "accessory"
+
+
+def test_shoppable_listing_rejects_social_junk_titles():
+    assert is_shoppable_listing("TWILL SMART FIT PANT WHITE")
+    assert is_shoppable_listing("Fitted Viscose T-Shirt")
+    assert not is_shoppable_listing(
+        "Bonjour à tous, Petite question entretien pour les pantalons"
+    )
+    assert not is_shoppable_listing("Vous êtes + jeans ou pontalons chino ?")
+    assert not is_shoppable_listing("Plutôt Jeans ou Cargo ?")
+    assert not is_shoppable_listing("")
+

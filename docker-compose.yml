@@ -1,0 +1,48 @@
+# API + static Next.js UI on :8444 (same public URL as before).
+# Postgres (embeddings) + SQL Server (VTO) remain external (.env).
+
+services:
+  fitting-room:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: fitting-room-api:2.0
+    container_name: fitting-room-api
+    ports:
+      - "${PORT:-8444}:8444"
+    env_file:
+      - .env
+    environment:
+      HOST: "0.0.0.0"
+      PORT: "8444"
+      DATA_DIR: data
+      SSL_CERTFILE: certs/cert.pem
+      SSL_KEYFILE: certs/key.pem
+      FEEDBACK_DB_PATH: data/feedback/fitting_room_feedback.db
+      SESSION_DB_PATH: data/sessions/fitting_room_sessions.db
+      UVICORN_WORKERS: "${UVICORN_WORKERS:-2}"
+      CUDA_VISIBLE_DEVICES: ""
+      HF_HOME: /cache/huggingface
+      TRANSFORMERS_CACHE: /cache/huggingface
+    volumes:
+      - ./data:/app/data
+      - ./certs:/app/certs:ro
+      - ./backend:/app/backend:ro
+      - ./frontend/out:/app/frontend/out:ro
+      - hf-cache:/cache/huggingface
+      - torch-cache:/cache/torch
+    restart: unless-stopped
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "curl -skf https://127.0.0.1:8444/health || curl -sf http://127.0.0.1:8444/health || exit 1",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 240s
+
+volumes:
+  hf-cache:
+  torch-cache:
